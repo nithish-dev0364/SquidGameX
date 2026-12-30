@@ -137,7 +137,6 @@ local function makeDraggable(handle, target, onStateChange)
         end
     end)
 end
-
 -- ============================================================
 --  3-SECOND BEAUTIFUL GLASS LOADING SCREEN
 -- ============================================================
@@ -162,7 +161,6 @@ do
     backdrop.BorderSizePixel = 0
     backdrop.Parent = loadGui
 
-    -- Ambient glowing orbs behind card
     local orb1 = Instance.new("Frame")
     orb1.AnchorPoint = Vector2.new(0.5, 0.5)
     orb1.Position = UDim2.new(0.38, 0, 0.44, 0)
@@ -183,7 +181,6 @@ do
     orb2.Parent = backdrop
     makeCorner(orb2, 95)
 
-    -- Main Glass Card
     local card = Instance.new("Frame")
     card.AnchorPoint = Vector2.new(0.5, 0.5)
     card.Position = UDim2.new(0.5, 0, 0.54, 0)
@@ -202,7 +199,6 @@ do
     local cStroke = makeStroke(card, THEME.WHITE, 1.6, 1)
     local strokeGrad = addGrad(cStroke, 0)
 
-    -- Top gradient glow bar
     local topGlow = Instance.new("Frame")
     topGlow.Size = UDim2.new(1, 0, 0, 3)
     topGlow.BackgroundColor3 = THEME.WHITE
@@ -212,7 +208,6 @@ do
     topGlow.Parent = card
     addGrad(topGlow, 0)
 
-    -- Diagonal Shimmer Sweep
     local shimmer = Instance.new("Frame")
     shimmer.Size = UDim2.new(0.32, 0, 2.0, 0)
     shimmer.Position = UDim2.new(-0.5, 0, -0.5, 0)
@@ -229,7 +224,6 @@ do
         NumberSequenceKeypoint.new(1, 1),
     })
 
-    -- Small Pill Tag
     local pill = Instance.new("Frame")
     pill.AnchorPoint = Vector2.new(0.5, 0)
     pill.Position = UDim2.new(0.5, 0, 0, 16)
@@ -253,7 +247,6 @@ do
     pillTxt.ZIndex = 13
     pillTxt.Parent = pill
 
-    -- Main Title
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, -24, 0, 34)
     title.Position = UDim2.new(0, 12, 0, 42)
@@ -267,7 +260,6 @@ do
     title.Parent = card
     addGrad(title, 0, THEME.WHITE, THEME.CYAN)
 
-    -- Subtitle: NANI & NITHISH
     local sub = Instance.new("TextLabel")
     sub.Size = UDim2.new(1, -24, 0, 18)
     sub.Position = UDim2.new(0, 12, 0, 77)
@@ -280,7 +272,6 @@ do
     sub.ZIndex = 12
     sub.Parent = card
 
-    -- Status + Percentage Row
     local statusLbl = Instance.new("TextLabel")
     statusLbl.Size = UDim2.new(0.72, -16, 0, 16)
     statusLbl.Position = UDim2.new(0, 20, 1, -39)
@@ -307,7 +298,6 @@ do
     pctLbl.ZIndex = 12
     pctLbl.Parent = card
 
-    -- Progress Bar Track + Fill
     local barBg = Instance.new("Frame")
     barBg.Size = UDim2.new(1, -40, 0, 5)
     barBg.Position = UDim2.new(0, 20, 1, -19)
@@ -328,14 +318,12 @@ do
     makeCorner(barFill, 4)
     addGrad(barFill, 0)
 
-    -- Rotating gradient + gentle orb drift while visible
     local spinning = true
     local rotConn = RunService.RenderStepped:Connect(function(dt)
         if not spinning then return end
         strokeGrad.Rotation = (strokeGrad.Rotation + dt * 90) % 360
     end)
 
-    -- Phase 1: Entrance (0.40s)
     local easeIn = TweenInfo.new(0.40, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
     TweenService:Create(blur, easeIn, { Size = 14 }):Play()
     TweenService:Create(backdrop, easeIn, { BackgroundTransparency = 0.58 }):Play()
@@ -356,7 +344,6 @@ do
     TweenService:Create(barFill, easeIn, { BackgroundTransparency = 0 }):Play()
     task.wait(0.40)
 
-    -- Phase 2: 2.20s Loading Progression + Dual Shimmer Sweeps
     task.spawn(function()
         shimmer.Position = UDim2.new(-0.5, 0, -0.5, 0)
         TweenService:Create(shimmer, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
@@ -401,7 +388,6 @@ do
     statusLbl.Text = "Ready!"
     task.wait(0.10)
 
-    -- Phase 3: Exit (0.30s) -> Total = ~3.00s
     local easeOut = TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     TweenService:Create(blur, easeOut, { Size = 0 }):Play()
     TweenService:Create(backdrop, easeOut, { BackgroundTransparency = 1 }):Play()
@@ -428,7 +414,6 @@ do
     loadGui:Destroy()
     blur:Destroy()
 end
-
 -- ============================================================
 --  UNIFIED SAFE METAMETHOD HOOK (RLGL + CUTSCENE REMOVER)
 -- ============================================================
@@ -513,7 +498,6 @@ sg.IgnoreGuiInset = true
 sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() sg.Parent = UI_PARENT end)
 
--- Toast Notification System
 local toastHolder = Instance.new("Frame")
 toastHolder.Name = "ToastHolder"
 toastHolder.Parent = sg
@@ -617,7 +601,6 @@ local function Notify(opts, optContent, optDur)
     end)
 end
 
--- Floating "SG" Glass Button
 local floatBtn = Instance.new("TextButton")
 floatBtn.Name = "SG_Floating"
 floatBtn.Parent = sg
@@ -639,7 +622,6 @@ makeCorner(floatBtn, 24)
 local fbStroke = makeStroke(floatBtn, THEME.WHITE, 1.8, 0.25)
 addGrad(fbStroke, 45)
 
--- Main Glass Window
 local win = Instance.new("Frame")
 win.Name = "MainWindow"
 win.Parent = sg
@@ -676,7 +658,6 @@ if Workspace.CurrentCamera then
     end)
 end
 
--- Top Glow Accent
 local winGlow = Instance.new("Frame")
 winGlow.AnchorPoint = Vector2.new(0.5, 0)
 winGlow.Position = UDim2.new(0.5, 0, 0, 0)
@@ -687,7 +668,6 @@ winGlow.ZIndex = 15
 winGlow.Parent = win
 addGrad(winGlow, 0)
 
--- Header + Drag Grip
 local header = Instance.new("Frame")
 header.Size = UDim2.new(1, 0, 0, 42)
 header.BackgroundColor3 = THEME.BG_SIDE
@@ -735,13 +715,11 @@ closeWinBtn.ZIndex = 16
 closeWinBtn.Parent = header
 makeCorner(closeWinBtn, 7)
 
--- Smooth Global Drag on Header Grip
 makeDraggable(header, win, function(active)
     gripPill.BackgroundColor3 = active and THEME.CYAN or THEME.TEXT_DIM
     gripPill.BackgroundTransparency = active and 0 or 0.35
 end)
 
--- Open / Minimize Animations
 local isOpen, isAnimating = true, false
 
 local function openWin()
@@ -771,7 +749,6 @@ end
 
 closeWinBtn.Activated:Connect(closeWin)
 
--- Floating Button Drag + Tap
 do
     local fDrag, fMoved = false, false
     local fInput, fStart, fPos
@@ -810,7 +787,6 @@ do
     end)
 end
 
--- Left Sidebar
 local sidebar = Instance.new("Frame")
 sidebar.Size = UDim2.new(0, 114, 1, -48)
 sidebar.Position = UDim2.new(0, 6, 0, 44)
@@ -850,7 +826,6 @@ sideFooter.TextSize = 8
 sideFooter.ZIndex = 13
 sideFooter.Parent = sidebar
 
--- Right Content Container
 local pagesHolder = Instance.new("Frame")
 pagesHolder.Size = UDim2.new(1, -132, 1, -50)
 pagesHolder.Position = UDim2.new(0, 125, 0, 45)
@@ -858,7 +833,6 @@ pagesHolder.BackgroundTransparency = 1
 pagesHolder.ZIndex = 12
 pagesHolder.Parent = win
 
--- Tab Creator
 local allTabBtns, allPages = {}, {}
 local tabOrder = 0
 
@@ -1290,7 +1264,6 @@ local function CreateTab(name)
     return Tab
 end
 
--- Create all 6 Tabs
 local PlayerTab        = CreateTab("Player")
 local GuardTab         = CreateTab("Guard")
 local MiscellaneousTab = CreateTab("Misc")
@@ -1298,12 +1271,9 @@ local DetectiveTab     = CreateTab("Detective")
 local GamemodeTab      = CreateTab("Gamemode")
 local TeleportTab      = CreateTab("Teleport")
 
--- Open smoothly
 TweenService:Create(winScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
 
--- Shared Friend Protection state for Guard auto-kill
 local guardFriendProtection = true
-
 -- ============================================================
 --  SUB-GUI BUILDERS (ALL STYLED IN MIDNIGHT GLASS)
 -- ============================================================
@@ -1586,7 +1556,6 @@ local function openFollowPlayerGUI()
     gui.IgnoreGuiInset = true
     gui.Parent = UI_PARENT
 
-    -- Mini Intro Banner: NANI & NITHISH
     local introBg = Instance.new("Frame")
     introBg.Size = UDim2.new(1, 0, 1, 0)
     introBg.BackgroundColor3 = Color3.fromRGB(5, 8, 16)
@@ -1617,7 +1586,6 @@ local function openFollowPlayerGUI()
     task.wait(0.35)
     introBg:Destroy()
 
-    -- Main Glass Card
     local main = Instance.new("Frame")
     main.Size = UDim2.new(0, 248, 0, 344)
     main.Position = UDim2.new(0.5, -124, 0.5, -172)
@@ -1891,7 +1859,6 @@ local function openFollowPlayerGUI()
         end
     end)
 end
-
 -- ============================================================
 --  PLAYER TAB
 -- ============================================================
@@ -2025,7 +1992,6 @@ do
         end
     end
 
-    -- Bulk Kill All Players (separate state from Misc Hitbox Expander)
     do
         local KA_SIZE  = Vector3.new(100000000, 100000000, 100000000)
         local KA_TRANS = 1
@@ -2154,7 +2120,7 @@ do
     PlayerTab:CreateToggle({
         Name = "Auto Swing ON/OFF",
         CurrentValue = false,
-        Callback = function(v) autoSwing = v end
+        Callback = function(v) autoSwing = v
     })
 
     task.spawn(function()
@@ -2167,7 +2133,6 @@ do
         end
     end)
 
-    -- Baby Pickup (Fast + Instant Back)
     PlayerTab:CreateSection("Baby Pickup (Fast + Instant Back)")
     local autoBaby = false
     local lastBaby = {}
@@ -2294,7 +2259,6 @@ do
         end
     })
 
-    -- Single clean Heartbeat connection for Auto Clean (prevents leaks)
     local function safeFireCleanPrompt(prompt)
         if not prompt or not prompt:IsA("ProximityPrompt") then return end
         local now = tick()
@@ -2361,7 +2325,6 @@ do
         Callback = function(v) cleanTPBack = v end
     })
 
-    -- Kitchen Section
     GuardTab:CreateSection("Kitchen")
     local origDurations, promptConn, interactRange = {}, nil, 15
     local autoInteractLoop
@@ -2429,7 +2392,6 @@ do
         end
     })
 
-    -- Coffin Room Section
     GuardTab:CreateSection("Coffin Room")
     local autoPickup, autoBurn, autoCoffinTP = false, false, false
     local coffinCF = CFrame.new(8115.72949, 81.5116348, 3563.58252)
@@ -2501,7 +2463,6 @@ do
         end
     end)
 
-    -- Cutscene Remover
     GuardTab:CreateToggle({
         Name = "Cutscene Remover",
         CurrentValue = false,
@@ -2610,7 +2571,6 @@ do
         end
     })
 end
-
 -- ============================================================
 --  MISCELLANEOUS TAB
 -- ============================================================
@@ -2828,7 +2788,6 @@ do
             end
         end)
 
-        -- Space TP
         local lastGround, spacePlat, trackGround = nil, nil, true
         RunService.Heartbeat:Connect(function()
             if trackGround then
@@ -3613,5 +3572,222 @@ do
         })
     end
 end
+-- ============================================================
+--  EXTRA FEATURE: TARGET PANEL (NANI & NITHISH)
+--  Top-right live panel | Target Player ON/OFF | Hit/Weapon info
+--  Popup with SET button -> 100 range hitbox one time
+-- ============================================================
+do
+    local tgEnabled = false
 
+    local tgGui = Instance.new("ScreenGui")
+    tgGui.Name = "SGX_TargetPanel"
+    tgGui.ResetOnSpawn = false
+    tgGui.DisplayOrder = 2147483645
+    tgGui.IgnoreGuiInset = true
+    tgGui.Parent = UI_PARENT
+
+    local panel = Instance.new("Frame")
+    panel.Size = UDim2.new(0, 200, 0, 112)
+    panel.Position = UDim2.new(1, -210, 0, 12)
+    panel.BackgroundColor3 = THEME.BG_DARK
+    panel.BackgroundTransparency = 0.12
+    panel.BorderSizePixel = 0
+    panel.Active = true
+    panel.Parent = tgGui
+    makeCorner(panel, 10)
+    addGrad(makeStroke(panel, THEME.WHITE, 1.2, 0.4), 35)
+
+    -- Green blinking live dot
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, 10, 0, 10)
+    dot.Position = UDim2.new(0, 10, 0, 10)
+    dot.BackgroundColor3 = THEME.GREEN
+    dot.BorderSizePixel = 0
+    dot.Parent = panel
+    makeCorner(dot, 5)
+
+    local dotLbl = Instance.new("TextLabel")
+    dotLbl.Size = UDim2.new(0, 100, 0, 14)
+    dotLbl.Position = UDim2.new(0, 26, 0, 8)
+    dotLbl.BackgroundTransparency = 1
+    dotLbl.Text = "TARGET LIVE"
+    dotLbl.TextColor3 = THEME.GREEN
+    dotLbl.Font = Enum.Font.GothamBold
+    dotLbl.TextSize = 10
+    dotLbl.TextXAlignment = Enum.TextXAlignment.Left
+    dotLbl.Parent = panel
+
+    -- Target Player ON/OFF button
+    local tgBtn = Instance.new("TextButton")
+    tgBtn.Size = UDim2.new(1, -20, 0, 26)
+    tgBtn.Position = UDim2.new(0, 10, 0, 30)
+    tgBtn.BackgroundColor3 = THEME.ROSE
+    tgBtn.BorderSizePixel = 0
+    tgBtn.Text = "TARGET PLAYER: OFF"
+    tgBtn.TextColor3 = THEME.TEXT
+    tgBtn.Font = Enum.Font.GothamBold
+    tgBtn.TextSize = 10
+    tgBtn.Parent = panel
+    makeCorner(tgBtn, 7)
+
+    -- Hit info label
+    local statusLbl = Instance.new("TextLabel")
+    statusLbl.Size = UDim2.new(1, -20, 0, 44)
+    statusLbl.Position = UDim2.new(0, 10, 0, 62)
+    statusLbl.BackgroundTransparency = 1
+    statusLbl.Text = "Hit by: None | Weapon: None"
+    statusLbl.TextColor3 = THEME.TEXT_DIM
+    statusLbl.Font = Enum.Font.Gotham
+    statusLbl.TextSize = 9
+    statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+    statusLbl.TextWrapped = true
+    statusLbl.Parent = panel
+
+    makeDraggable(panel, panel)
+
+    -- Blinking dot loop
+    task.spawn(function()
+        while tgGui.Parent do
+            if tgEnabled then
+                dot.BackgroundTransparency = 0
+                task.wait(0.35)
+                dot.BackgroundTransparency = 0.7
+            else
+                dot.BackgroundTransparency = 1
+            end
+            task.wait(0.35)
+        end
+    end)
+
+    tgBtn.Activated:Connect(function()
+        tgEnabled = not tgEnabled
+        if tgEnabled then
+            tgBtn.Text = "TARGET PLAYER: ON"
+            tgBtn.BackgroundColor3 = THEME.GREEN
+            Notify("Target Panel", "Target Player ON", 2)
+        else
+            tgBtn.Text = "TARGET PLAYER: OFF"
+            tgBtn.BackgroundColor3 = THEME.ROSE
+            Notify("Target Panel", "Target Player OFF", 2)
+        end
+    end)
+
+    -- Damage / hit detection
+    local lastHealth = nil
+    RunService.Heartbeat:Connect(function()
+        if not tgGui.Parent then return end
+        local char = LP.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local myHRP = char and char:FindFirstChild("HumanoidRootPart")
+        if not hum or not myHRP then
+            lastHealth = nil
+            return
+        end
+        local h = hum.Health
+        if lastHealth and h < lastHealth then
+            local closest, best = nil, math.huge
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LP and p.Character then
+                    local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        local d = (myHRP.Position - hrp.Position).Magnitude
+                        if d < best then best = d; closest = p end
+                    end
+                end
+            end
+            if closest then
+                local hName = closest.Name
+                local tool = closest.Character:FindFirstChildOfClass("Tool")
+                local wName = tool and tool.Name or "Punch"
+                statusLbl.Text = "Hit by: " .. hName .. "\nWeapon: " .. wName
+
+                -- 4-second popup with SET button
+                local popup = Instance.new("Frame")
+                popup.Size = UDim2.new(0, 180, 0, 56)
+                popup.Position = UDim2.new(1, -190, 0, 70)
+                popup.BackgroundColor3 = THEME.BG_DARK
+                popup.BackgroundTransparency = 0.1
+                popup.BorderSizePixel = 0
+                popup.Parent = tgGui
+                makeCorner(popup, 10)
+                addGrad(makeStroke(popup, THEME.CYAN, 1.2, 0.3), 35)
+
+                local pl = Instance.new("TextLabel")
+                pl.Size = UDim2.new(1, -60, 0, 20)
+                pl.Position = UDim2.new(0, 10, 0, 5)
+                pl.BackgroundTransparency = 1
+                pl.Text = "Set Hitbox 100?"
+                pl.TextColor3 = THEME.TEXT
+                pl.Font = Enum.Font.GothamBold
+                pl.TextSize = 10
+                pl.TextXAlignment = Enum.TextXAlignment.Left
+                pl.Parent = popup
+
+                local sb = Instance.new("TextButton")
+                sb.Size = UDim2.new(0, 50, 0, 22)
+                sb.Position = UDim2.new(1, -60, 0, 30)
+                sb.BackgroundColor3 = THEME.CYAN
+                sb.BorderSizePixel = 0
+                sb.Text = "SET"
+                sb.TextColor3 = Color3.fromRGB(0, 0, 0)
+                sb.Font = Enum.Font.GothamBlack
+                sb.TextSize = 10
+                sb.Parent = popup
+                makeCorner(sb, 6)
+
+                local fired = false
+                sb.Activated:Connect(function()
+                    if fired then return end
+                    fired = true
+                    if closest and closest.Character then
+                        local hrp = closest.Character:FindFirstChild("HumanoidRootPart")
+                        if hrp then
+                            hrp.Size = Vector3.new(100, 100, 100)
+                            hrp.Transparency = 1
+                            hrp.CanCollide = false
+                            Notify("Target Hitbox", "100 Range set on " .. closest.Name .. " (one time)", 3)
+                        end
+                    end
+                    popup:Destroy()
+                end)
+
+                task.delay(4, function()
+                    if popup and popup.Parent then popup:Destroy() end
+                end)
+            end
+        end
+        lastHealth = h
+    end)
+end
+
+-- ============================================================
+--  EXTRA FEATURE: CREDITS & WARNINGS (NANI & NITHISH)
+-- ============================================================
+MiscellaneousTab:CreateSection("Credits & Terms")
+MiscellaneousTab:CreateButton({
+    Name = "Script Credits & Warnings",
+    Callback = function()
+        Notify("CREDITS", "Script Created by NANI & NITHISH", 4)
+        task.wait(4.2)
+        Notify("WARNING", "Not responsible for misuse. Use at your own risk.", 4)
+        task.wait(4.2)
+        Notify("TERMS", "All features are for educational use only.", 4)
+    end
+})
 Notify("Squid Game X", "Loaded! by NANI & NITHISH", 5)
+
+-- ============================================================
+--  CREDITS & WARNINGS (NANI & NITHISH)
+-- ============================================================
+MiscellaneousTab:CreateSection("Credits & Terms")
+MiscellaneousTab:CreateButton({
+    Name = "Script Credits & Warnings",
+    Callback = function()
+        Notify("CREDITS", "Script Created by NANI & NITHISH", 4)
+        task.wait(4.2)
+        Notify("WARNING", "Not responsible for misuse. Use at your own risk.", 4)
+        task.wait(4.2)
+        Notify("TERMS", "All features are for educational use only.", 4)
+    end
+})
