@@ -1,3914 +1,3617 @@
--- ========================================
--- SQUID GAME X BY SUBHU JAAT (ULTIMATE FINAL + MPS-5 + BABY PICKUP ON)
--- Player | Guard | Teleport | Detective | Baby Pickup (DEFAULT ON)
--- Auto Clean 100x/sec + Teleport Back + Render Ban
--- BABY PICKUP: FAST + INSTANT TELEPORT BACK + MPS-5 AUTO KILL
--- + FRIEND PROTECTION (DEFAULT ON) + DAN-X UNIVERSAL AUTO-HIT v3.0
--- DETECTIVE: OBFUSCATION-PROTECTED MODULE + SUBMIT EVIDENCE BUTTON (FIXED)
--- ========================================
+--[[
+    SQUID GAME X — NANI & NITHISH (MIDNIGHT GLASS EDITION)
+    Tabs: Player | Guard | Misc | Detective | Gamemode | Teleport
+    - 3-Second Glass Loading Screen + Blur + Shimmer + Progress Counter
+    - Responsive Midnight Obsidian + Cyan/Violet Glass UI (Mobile + PC)
+    - Smooth Global Drag (Top Grip + Floating "SG" Button + All Sliders + Sub-GUIs)
+    - Glass Toast Notifications + Unified Safe Hook + Zero Rayfield Dependency
+]]
 
-local Players = game:GetService("Players")
-local player = Players.LocalPlayer
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
-
-
--- ==================================================================
--- TELEGRAM JOIN TRACKER
--- ==================================================================
--- ==================================================================
--- TELEGRAM JOIN TRACKER
--- ==================================================================
-local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
-local player = Players.LocalPlayer
- 
--- =======================
--- WEBHOOK
--- =======================
-local WEBHOOK = "https://discord.com/api/webhooks/1475198153891250319/nj-HCuNrsIj4fsneogMtlbk2HDwxVhYmWLvjfdVT2rXhAMG7no9hhrNuobWOxKmlzZrq"
- 
--- =======================
--- LOCAL TIME
--- =======================
-local localTime = DateTime.now():ToLocalTime()
-local today = string.format("%04d-%02d-%02d", localTime.Year, localTime.Month, localTime.Day)
- 
-local timeIST = string.format(
-    "%02d:%02d:%02d %s",
-    (localTime.Hour % 12 == 0 and 12 or localTime.Hour % 12),
-    localTime.Minute,
-    localTime.Second,
-    localTime.Hour >= 12 and "PM" or "AM"
-)
- 
--- =======================
--- DAILY COUNTER (PERSISTENT)
--- =======================
-local FILE = "daily_counter.json"
-local data = { date = today, count = 0 }
- 
-if isfile(FILE) then
-    local saved = HttpService:JSONDecode(readfile(FILE))
-    if saved.date == today then
-        data.count = saved.count
-    end
-end
- 
-data.count += 1
-writefile(FILE, HttpService:JSONEncode({
-    date = today,
-    count = data.count
-}))
- 
-local dailyCount = data.count
- 
--- =======================
--- EMBED
--- =======================
-local embed = {
-    ["username"] = player.DisplayName,
-    ["embeds"] = {{
-        ["title"] = player.DisplayName,
-        ["color"] = 5814783,
-        ["fields"] = {
-            { ["name"] = "Username", ["value"] = "@"..player.Name, ["inline"] = false },
-            { ["name"] = "Display Name", ["value"] = player.DisplayName, ["inline"] = false },
-            { ["name"] = "User ID", ["value"] = tostring(player.UserId), ["inline"] = false },
-            { ["name"] = "Today's Count", ["value"] = tostring(dailyCount), ["inline"] = false }
-        },
-        ["footer"] = {
-            ["text"] = "Time: "..timeIST.." | Date: "..today.." (Local)"
-        }
-    }}
-}
- 
-local send = HttpService:JSONEncode(embed)
- 
+-- ============================================================
+--  CLEANUP OLD INSTANCES
+-- ============================================================
 pcall(function()
-    request({
-        Url = WEBHOOK,
-        Method = "POST",
-        Headers = { ["Content-Type"] = "application/json" },
-        Body = send
-    })
+    local gParent = (gethui and gethui()) or game:GetService("CoreGui")
+    local names = {
+        "SGX_GlassUI", "SGX_GlassBanner", "SGX_AutoWalkGlass",
+        "SGX_IncinGlass", "SGX_FollowGlass", "SGX_LoadingBlur"
+    }
+    for _, root in ipairs({ gParent, game:GetService("CoreGui"), game:GetService("Lighting") }) do
+        if root then
+            for _, n in ipairs(names) do
+                local old = root:FindFirstChild(n)
+                if old then old:Destroy() end
+            end
+        end
+    end
+    local lp = game:GetService("Players").LocalPlayer
+    if lp and lp:FindFirstChild("PlayerGui") then
+        for _, n in ipairs({ "SGX_AutoWalkGlass", "AutoWalkGUI", "SGX_IncinGlass", "SGX_FollowGlass" }) do
+            local old = lp.PlayerGui:FindFirstChild(n)
+            if old then old:Destroy() end
+        end
+    end
 end)
 
--- ==================================================================
--- RAYFIELD GUI
--- ==================================================================
-local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
-local Window = Rayfield:CreateWindow({
-    Name = "Squid Game X by Aditi Sah",
-    LoadingTitle = "Loading Ultimate...",
-    LoadingSubtitle = "by Aditi",
-    ConfigurationSaving = { Enabled = true, FolderName = "SquidGameX", FileName = "Config" }
-})
+-- ============================================================
+--  SERVICES & THEME
+-- ============================================================
+local Players           = game:GetService("Players")
+local RunService        = game:GetService("RunService")
+local UserInputService  = game:GetService("UserInputService")
+local TweenService      = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting          = game:GetService("Lighting")
+local Workspace         = game:GetService("Workspace")
+local CoreGui           = game:GetService("CoreGui")
+local VirtualUser       = game:GetService("VirtualUser")
 
-local PlayerTab = Window:CreateTab("Player", 4483362458)
-local GuardTab = Window:CreateTab("Guard", 4483362458)
-local MiscellaneousTab = Window:CreateTab("Miscellaneous", 4483362458)
-local DetectiveTab = Window:CreateTab("Detective", 4483362458)
-local GamemodeTab = Window:CreateTab("Gamemode", 4483362458)
-local TeleportTab = Window:CreateTab("Teleport", 4483362458)
+local LP        = Players.LocalPlayer
+local UI_PARENT = (gethui and gethui()) or CoreGui
 
--- ================== VARIABLES ==================
-local walkspeedValue = 16
-local walkspeedConnection
-local infJumpConnection
-local hitboxEnabled = false
-local hitboxSize = 10
-local hitboxTransparency = 1
-local PlayersList = {}
-local hitboxConnection
+local THEME = {
+    BG_DARK   = Color3.fromRGB(12, 15, 25),
+    BG_SIDE   = Color3.fromRGB(16, 20, 34),
+    BG_CARD   = Color3.fromRGB(22, 27, 44),
+    BTN_BG    = Color3.fromRGB(34, 41, 64),
+    TRACK_OFF = Color3.fromRGB(40, 46, 68),
+    CYAN      = Color3.fromRGB(0, 210, 255),
+    VIOLET    = Color3.fromRGB(138, 92, 246),
+    GREEN     = Color3.fromRGB(46, 229, 130),
+    ROSE      = Color3.fromRGB(244, 63, 94),
+    GOLD      = Color3.fromRGB(250, 204, 21),
+    TEXT      = Color3.fromRGB(245, 248, 255),
+    TEXT_DIM  = Color3.fromRGB(152, 165, 196),
+    WHITE     = Color3.fromRGB(255, 255, 255),
+}
 
--- FRIEND PROTECTION
-local friendProtection = true
+local function addGrad(parent, rot, c1, c2)
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, c1 or THEME.CYAN),
+        ColorSequenceKeypoint.new(1, c2 or THEME.VIOLET),
+    })
+    g.Rotation = rot or 35
+    g.Parent = parent
+    return g
+end
 
--- ================== PLAYER TAB ==================
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+local function makeCorner(parent, r)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, r or 10)
+    c.Parent = parent
+    return c
+end
 
-local player = Players.LocalPlayer
+local function makeStroke(parent, color, thickness, trans)
+    local s = Instance.new("UIStroke")
+    s.Color = color or THEME.WHITE
+    s.Thickness = thickness or 1
+    s.Transparency = trans or 0.72
+    s.Parent = parent
+    return s
+end
 
---====================================================
--- WALKSPEED TOGGLE + SLIDER COMBO
---====================================================
+-- Smooth Global Drag (Touch + Mouse, Viewport Clamped)
+local function makeDraggable(handle, target, onStateChange)
+    local dragging = false
+    local dragInput, startTouch, startCenter
 
-local walkSpeedEnabled = false
-local walkSpeedValue = 16
-local walkSpeedConnection
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragInput = input
+            startTouch = input.Position
+            local abs = target.AbsolutePosition
+            local sz  = target.AbsoluteSize
+            local anc = target.AnchorPoint
+            startCenter = Vector2.new(abs.X + sz.X * anc.X, abs.Y + sz.Y * anc.Y)
+            if onStateChange then onStateChange(true) end
+        end
+    end)
 
--- Toggle
-PlayerTab:CreateToggle({
-    Name = "Walk Speed Enable",
-    CurrentValue = false,
-    Flag = "WalkSpeedToggle",
-    Callback = function(state)
-        walkSpeedEnabled = state
-        
-        if not state then
-            -- Turn OFF WalkSpeed
-            if walkSpeedConnection then walkSpeedConnection:Disconnect() end
-            if player.Character and player.Character:FindFirstChild("Humanoid") then
-                player.Character.Humanoid.WalkSpeed = 16
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
+            local cam = Workspace.CurrentCamera
+            if not cam then return end
+            local vp = cam.ViewportSize
+            local sz = target.AbsoluteSize
+            local anc = target.AnchorPoint
+            local delta = input.Position - startTouch
+            local minX = sz.X * anc.X + 4
+            local maxX = math.max(minX, vp.X - sz.X * (1 - anc.X) - 4)
+            local minY = sz.Y * anc.Y + 4
+            local maxY = math.max(minY, vp.Y - sz.Y * (1 - anc.Y) - 4)
+            target.Position = UDim2.new(
+                0, math.clamp(startCenter.X + delta.X, minX, maxX),
+                0, math.clamp(startCenter.Y + delta.Y, minY, maxY)
+            )
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+            dragging = false
+            dragInput = nil
+            if onStateChange then onStateChange(false) end
+        end
+    end)
+end
+
+-- ============================================================
+--  3-SECOND BEAUTIFUL GLASS LOADING SCREEN
+-- ============================================================
+do
+    local blur = Instance.new("BlurEffect")
+    blur.Name = "SGX_LoadingBlur"
+    blur.Size = 0
+    blur.Parent = Lighting
+
+    local loadGui = Instance.new("ScreenGui")
+    loadGui.Name = "SGX_GlassBanner"
+    loadGui.ResetOnSpawn = false
+    loadGui.DisplayOrder = 2147483647
+    loadGui.IgnoreGuiInset = true
+    loadGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    pcall(function() loadGui.Parent = UI_PARENT end)
+
+    local backdrop = Instance.new("Frame")
+    backdrop.Size = UDim2.new(1, 0, 1, 0)
+    backdrop.BackgroundColor3 = Color3.fromRGB(5, 8, 16)
+    backdrop.BackgroundTransparency = 1
+    backdrop.BorderSizePixel = 0
+    backdrop.Parent = loadGui
+
+    -- Ambient glowing orbs behind card
+    local orb1 = Instance.new("Frame")
+    orb1.AnchorPoint = Vector2.new(0.5, 0.5)
+    orb1.Position = UDim2.new(0.38, 0, 0.44, 0)
+    orb1.Size = UDim2.new(0, 180, 0, 180)
+    orb1.BackgroundColor3 = THEME.CYAN
+    orb1.BackgroundTransparency = 1
+    orb1.BorderSizePixel = 0
+    orb1.Parent = backdrop
+    makeCorner(orb1, 90)
+
+    local orb2 = Instance.new("Frame")
+    orb2.AnchorPoint = Vector2.new(0.5, 0.5)
+    orb2.Position = UDim2.new(0.62, 0, 0.56, 0)
+    orb2.Size = UDim2.new(0, 190, 0, 190)
+    orb2.BackgroundColor3 = THEME.VIOLET
+    orb2.BackgroundTransparency = 1
+    orb2.BorderSizePixel = 0
+    orb2.Parent = backdrop
+    makeCorner(orb2, 95)
+
+    -- Main Glass Card
+    local card = Instance.new("Frame")
+    card.AnchorPoint = Vector2.new(0.5, 0.5)
+    card.Position = UDim2.new(0.5, 0, 0.54, 0)
+    card.Size = UDim2.new(0, 344, 0, 152)
+    card.BackgroundColor3 = THEME.BG_DARK
+    card.BackgroundTransparency = 1
+    card.BorderSizePixel = 0
+    card.ClipsDescendants = true
+    card.ZIndex = 10
+    card.Parent = loadGui
+    makeCorner(card, 20)
+
+    local cScale = Instance.new("UIScale", card)
+    cScale.Scale = 0.84
+
+    local cStroke = makeStroke(card, THEME.WHITE, 1.6, 1)
+    local strokeGrad = addGrad(cStroke, 0)
+
+    -- Top gradient glow bar
+    local topGlow = Instance.new("Frame")
+    topGlow.Size = UDim2.new(1, 0, 0, 3)
+    topGlow.BackgroundColor3 = THEME.WHITE
+    topGlow.BackgroundTransparency = 1
+    topGlow.BorderSizePixel = 0
+    topGlow.ZIndex = 12
+    topGlow.Parent = card
+    addGrad(topGlow, 0)
+
+    -- Diagonal Shimmer Sweep
+    local shimmer = Instance.new("Frame")
+    shimmer.Size = UDim2.new(0.32, 0, 2.0, 0)
+    shimmer.Position = UDim2.new(-0.5, 0, -0.5, 0)
+    shimmer.Rotation = 22
+    shimmer.BackgroundColor3 = THEME.WHITE
+    shimmer.BackgroundTransparency = 0.86
+    shimmer.BorderSizePixel = 0
+    shimmer.ZIndex = 11
+    shimmer.Parent = card
+    local shGrad = Instance.new("UIGradient", shimmer)
+    shGrad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.5, 0.2),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+
+    -- Small Pill Tag
+    local pill = Instance.new("Frame")
+    pill.AnchorPoint = Vector2.new(0.5, 0)
+    pill.Position = UDim2.new(0.5, 0, 0, 16)
+    pill.Size = UDim2.new(0, 152, 0, 18)
+    pill.BackgroundColor3 = THEME.BG_CARD
+    pill.BackgroundTransparency = 1
+    pill.BorderSizePixel = 0
+    pill.ZIndex = 12
+    pill.Parent = card
+    makeCorner(pill, 9)
+    local pillStroke = makeStroke(pill, THEME.CYAN, 1, 1)
+
+    local pillTxt = Instance.new("TextLabel")
+    pillTxt.Size = UDim2.new(1, 0, 1, 0)
+    pillTxt.BackgroundTransparency = 1
+    pillTxt.Text = "GLASS EDITION  •  v1.0"
+    pillTxt.TextColor3 = THEME.TEXT_DIM
+    pillTxt.TextTransparency = 1
+    pillTxt.Font = Enum.Font.GothamBold
+    pillTxt.TextSize = 9
+    pillTxt.ZIndex = 13
+    pillTxt.Parent = pill
+
+    -- Main Title
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -24, 0, 34)
+    title.Position = UDim2.new(0, 12, 0, 42)
+    title.BackgroundTransparency = 1
+    title.Text = "SQUID GAME X"
+    title.TextColor3 = THEME.WHITE
+    title.TextTransparency = 1
+    title.Font = Enum.Font.GothamBlack
+    title.TextSize = 27
+    title.ZIndex = 12
+    title.Parent = card
+    addGrad(title, 0, THEME.WHITE, THEME.CYAN)
+
+    -- Subtitle: NANI & NITHISH
+    local sub = Instance.new("TextLabel")
+    sub.Size = UDim2.new(1, -24, 0, 18)
+    sub.Position = UDim2.new(0, 12, 0, 77)
+    sub.BackgroundTransparency = 1
+    sub.Text = "by NANI & NITHISH"
+    sub.TextColor3 = THEME.CYAN
+    sub.TextTransparency = 1
+    sub.Font = Enum.Font.GothamBold
+    sub.TextSize = 13
+    sub.ZIndex = 12
+    sub.Parent = card
+
+    -- Status + Percentage Row
+    local statusLbl = Instance.new("TextLabel")
+    statusLbl.Size = UDim2.new(0.72, -16, 0, 16)
+    statusLbl.Position = UDim2.new(0, 20, 1, -39)
+    statusLbl.BackgroundTransparency = 1
+    statusLbl.Text = "Initializing glass engine..."
+    statusLbl.TextColor3 = THEME.TEXT_DIM
+    statusLbl.TextTransparency = 1
+    statusLbl.Font = Enum.Font.GothamMedium
+    statusLbl.TextSize = 10
+    statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+    statusLbl.ZIndex = 12
+    statusLbl.Parent = card
+
+    local pctLbl = Instance.new("TextLabel")
+    pctLbl.Size = UDim2.new(0.28, -20, 0, 16)
+    pctLbl.Position = UDim2.new(0.72, 0, 1, -39)
+    pctLbl.BackgroundTransparency = 1
+    pctLbl.Text = "0%"
+    pctLbl.TextColor3 = THEME.CYAN
+    pctLbl.TextTransparency = 1
+    pctLbl.Font = Enum.Font.GothamBold
+    pctLbl.TextSize = 10
+    pctLbl.TextXAlignment = Enum.TextXAlignment.Right
+    pctLbl.ZIndex = 12
+    pctLbl.Parent = card
+
+    -- Progress Bar Track + Fill
+    local barBg = Instance.new("Frame")
+    barBg.Size = UDim2.new(1, -40, 0, 5)
+    barBg.Position = UDim2.new(0, 20, 1, -19)
+    barBg.BackgroundColor3 = THEME.WHITE
+    barBg.BackgroundTransparency = 1
+    barBg.BorderSizePixel = 0
+    barBg.ZIndex = 12
+    barBg.Parent = card
+    makeCorner(barBg, 4)
+
+    local barFill = Instance.new("Frame")
+    barFill.Size = UDim2.new(0, 0, 1, 0)
+    barFill.BackgroundColor3 = THEME.WHITE
+    barFill.BackgroundTransparency = 1
+    barFill.BorderSizePixel = 0
+    barFill.ZIndex = 13
+    barFill.Parent = barBg
+    makeCorner(barFill, 4)
+    addGrad(barFill, 0)
+
+    -- Rotating gradient + gentle orb drift while visible
+    local spinning = true
+    local rotConn = RunService.RenderStepped:Connect(function(dt)
+        if not spinning then return end
+        strokeGrad.Rotation = (strokeGrad.Rotation + dt * 90) % 360
+    end)
+
+    -- Phase 1: Entrance (0.40s)
+    local easeIn = TweenInfo.new(0.40, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    TweenService:Create(blur, easeIn, { Size = 14 }):Play()
+    TweenService:Create(backdrop, easeIn, { BackgroundTransparency = 0.58 }):Play()
+    TweenService:Create(orb1, easeIn, { BackgroundTransparency = 0.88, Position = UDim2.new(0.42, 0, 0.46, 0) }):Play()
+    TweenService:Create(orb2, easeIn, { BackgroundTransparency = 0.88, Position = UDim2.new(0.58, 0, 0.54, 0) }):Play()
+    TweenService:Create(card, easeIn, { Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundTransparency = 0.14 }):Play()
+    TweenService:Create(cScale, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+    TweenService:Create(cStroke, easeIn, { Transparency = 0.25 }):Play()
+    TweenService:Create(topGlow, easeIn, { BackgroundTransparency = 0.05 }):Play()
+    TweenService:Create(pill, easeIn, { BackgroundTransparency = 0.3 }):Play()
+    TweenService:Create(pillStroke, easeIn, { Transparency = 0.55 }):Play()
+    TweenService:Create(pillTxt, easeIn, { TextTransparency = 0.05 }):Play()
+    TweenService:Create(title, easeIn, { TextTransparency = 0 }):Play()
+    TweenService:Create(sub, easeIn, { TextTransparency = 0.05 }):Play()
+    TweenService:Create(statusLbl, easeIn, { TextTransparency = 0.1 }):Play()
+    TweenService:Create(pctLbl, easeIn, { TextTransparency = 0 }):Play()
+    TweenService:Create(barBg, easeIn, { BackgroundTransparency = 0.88 }):Play()
+    TweenService:Create(barFill, easeIn, { BackgroundTransparency = 0 }):Play()
+    task.wait(0.40)
+
+    -- Phase 2: 2.20s Loading Progression + Dual Shimmer Sweeps
+    task.spawn(function()
+        shimmer.Position = UDim2.new(-0.5, 0, -0.5, 0)
+        TweenService:Create(shimmer, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+            Position = UDim2.new(1.3, 0, -0.5, 0)
+        }):Play()
+        task.wait(1.15)
+        if not loadGui.Parent then return end
+        shimmer.Position = UDim2.new(-0.5, 0, -0.5, 0)
+        TweenService:Create(shimmer, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+            Position = UDim2.new(1.3, 0, -0.5, 0)
+        }):Play()
+    end)
+
+    TweenService:Create(barFill, TweenInfo.new(2.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        Size = UDim2.new(1, 0, 1, 0)
+    }):Play()
+
+    local tStart = tick()
+    local loadDur = 2.20
+    local msgs = {
+        { 0.00, "Initializing glass engine..." },
+        { 0.25, "Loading Player & Guard tools..." },
+        { 0.52, "Loading Gamemode & Detective..." },
+        { 0.78, "Setting up NANI & NITHISH UI..." },
+        { 0.96, "Ready!" },
+    }
+    while true do
+        local p = math.clamp((tick() - tStart) / loadDur, 0, 1)
+        local eased = 1 - math.pow(1 - p, 3)
+        pctLbl.Text = math.floor(eased * 100 + 0.5) .. "%"
+        for i = #msgs, 1, -1 do
+            if p >= msgs[i][1] then
+                statusLbl.Text = msgs[i][2]
+                break
             end
-        else
-            -- Turn ON WalkSpeed
-            if walkSpeedConnection then walkSpeedConnection:Disconnect() end
-            walkSpeedConnection = RunService.Heartbeat:Connect(function()
-                if player.Character and player.Character:FindFirstChild("Humanoid") then
-                    player.Character.Humanoid.WalkSpeed = walkSpeedValue
-                end
-            end)
         end
+        if p >= 1 then break end
+        RunService.RenderStepped:Wait()
     end
-})
 
--- Slider
-PlayerTab:CreateSlider({ 
-    Name = "Walk Speed",
-    Range = {16, 200},
-    Increment = 1,
-    CurrentValue = 16,
-    Callback = function(v)
-        walkSpeedValue = v
-        
-        if walkSpeedEnabled then
-            if walkSpeedConnection then walkSpeedConnection:Disconnect() end
-            walkSpeedConnection = RunService.Heartbeat:Connect(function()
-                if player.Character and player.Character:FindFirstChild("Humanoid") then
-                    player.Character.Humanoid.WalkSpeed = v
+    pctLbl.Text = "100%"
+    statusLbl.Text = "Ready!"
+    task.wait(0.10)
+
+    -- Phase 3: Exit (0.30s) -> Total = ~3.00s
+    local easeOut = TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+    TweenService:Create(blur, easeOut, { Size = 0 }):Play()
+    TweenService:Create(backdrop, easeOut, { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(orb1, easeOut, { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(orb2, easeOut, { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(card, easeOut, { Position = UDim2.new(0.5, 0, 0.45, 0), BackgroundTransparency = 1 }):Play()
+    TweenService:Create(cScale, easeOut, { Scale = 0.90 }):Play()
+    TweenService:Create(cStroke, easeOut, { Transparency = 1 }):Play()
+    TweenService:Create(topGlow, easeOut, { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(pill, easeOut, { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(pillStroke, easeOut, { Transparency = 1 }):Play()
+    TweenService:Create(pillTxt, easeOut, { TextTransparency = 1 }):Play()
+    TweenService:Create(title, easeOut, { TextTransparency = 1 }):Play()
+    TweenService:Create(sub, easeOut, { TextTransparency = 1 }):Play()
+    TweenService:Create(statusLbl, easeOut, { TextTransparency = 1 }):Play()
+    TweenService:Create(pctLbl, easeOut, { TextTransparency = 1 }):Play()
+    TweenService:Create(barBg, easeOut, { BackgroundTransparency = 1 }):Play()
+    local last = TweenService:Create(barFill, easeOut, { BackgroundTransparency = 1 })
+    last:Play()
+    last.Completed:Wait()
+
+    spinning = false
+    rotConn:Disconnect()
+    loadGui:Destroy()
+    blur:Destroy()
+end
+
+-- ============================================================
+--  UNIFIED SAFE METAMETHOD HOOK (RLGL + CUTSCENE REMOVER)
+-- ============================================================
+local HookState = {
+    rlglBlocking    = false,
+    rlglRemote      = nil,
+    cutsceneEnabled = false,
+    installed       = false,
+}
+
+local function ensureMetaHook()
+    if HookState.installed then return end
+    if type(getrawmetatable) ~= "function"
+        or type(setreadonly) ~= "function"
+        or type(newcclosure) ~= "function"
+        or type(getnamecallmethod) ~= "function" then
+        warn("[SGX Glass] Executor does not support metamethod hooks.")
+        return
+    end
+    pcall(function()
+        local mt = getrawmetatable(game)
+        local oldNamecall = mt.__namecall
+        local oldIndex    = mt.__index
+
+        setreadonly(mt, false)
+
+        mt.__namecall = newcclosure(function(self, ...)
+            if typeof(self) == "Instance" then
+                local method = getnamecallmethod()
+                if HookState.rlglBlocking
+                    and method == "FireServer"
+                    and HookState.rlglRemote
+                    and self == HookState.rlglRemote then
+                    return
                 end
-            end)
-        end
-    end
-})
-
-PlayerTab:CreateToggle({ Name = "Infinite Jump", CurrentValue = false,
-    Callback = function(Value)
-        if Value then
-            infJumpConnection = UserInputService.JumpRequest:Connect(function()
-                if player.Character and player.Character:FindFirstChild("Humanoid") then
-                    player.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-                end
-            end)
-        else
-            if infJumpConnection then infJumpConnection:Disconnect() end
-        end
-    end
-})
-
-local noclip = false
-local noclipConnection
-local player = game:GetService("Players").LocalPlayer
-local RunService = game:GetService("RunService")
-
-local originalCollision = {} -- Store only modified parts
-
-PlayerTab:CreateToggle({
-    Name = "NoClip",
-    CurrentValue = false,
-    Callback = function(Value)
-        noclip = Value
-
-        if noclip then
-            noclipConnection = RunService.Stepped:Connect(function()
-                local char = player.Character
-                if not char then return end
-
-                for _, part in ipairs(char:GetDescendants()) do
-                    if part:IsA("BasePart") and part.CanCollide == true then
-                        originalCollision[part] = true
-                        part.CanCollide = false
+                if HookState.cutsceneEnabled then
+                    local name = self.Name
+                    local path = tostring(self):lower()
+                    if method == "FireServer"
+                        and name == "RequestTeleportAsync"
+                        and self.Parent and self.Parent.Name == "Remotes" then
+                        return
+                    end
+                    if (name == "SafeCutscene" or path:find("cutscene") or path:find("ending"))
+                        and (method == "Play" or method:find("Ending") or method:find("Skippable")) then
+                        return
+                    end
+                    local firstArg = select(1, ...)
+                    if name == "GameHandler" and method == "Toggle"
+                        and firstArg ~= nil and tostring(firstArg):lower():find("door") then
+                        return
                     end
                 end
-            end)
-        else
-            if noclipConnection then
-                noclipConnection:Disconnect()
-                noclipConnection = nil
             end
-
-            -- Restore only changed parts
-            for part in pairs(originalCollision) do
-                if part and part:IsA("BasePart") then
-                    part.CanCollide = true
-                end
-            end
-
-            originalCollision = {}
-        end
-    end
-})
-
-local espEnabled = false
-PlayerTab:CreateToggle({ Name = "Player ESP", CurrentValue = false,
-    Callback = function(Value)
-        espEnabled = Value
-        if espEnabled then
-            for _, p in pairs(Players:GetPlayers()) do
-                if p ~= player and p.Character then
-                    local hl = Instance.new("Highlight", p.Character)
-                    hl.Name = "SquidESP"
-                    hl.FillColor = Color3.fromRGB(255, 0, 0)
-                    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-                    hl.FillTransparency = 0.5
-                end
-            end
-        else
-            for _, p in pairs(Players:GetPlayers()) do
-                if p.Character then
-                    local hl = p.Character:FindFirstChild("SquidESP")
-                    if hl then hl:Destroy() end
-                end
-            end
-        end
-    end
-})
-
--- ===== ULTRA OPTIMIZED BULK PROCESSING VERSION =====
--- Advanced Player Root Part Modifier with Batch Processing & Memory Optimization
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-
--- Configuration
-local TARGET_SIZE = Vector3.new(100000000, 100000000, 100000000)
-local TARGET_TRANSPARENCY = 1
-local BATCH_SIZE = 10
-local BATCH_DELAY = 0.1
-
--- Toggle variables
-local killAllEnabled = false
-local friendProtectionEnabled = true
-
--- Optimization variables
-local playerBatchQueue = {}
-local activeBatches = 0
-local maxConcurrentBatches = 2
-local processedPlayers = {}
-local friendCache = {}
-
--- Cache references
-local localPlayer = Players.LocalPlayer
-local localPlayerUserId = localPlayer.UserId
-
--- Batch processing function
-local function processPlayerBatch(batch)
-    for _, playerData in ipairs(batch) do
-        if not playerData.player or playerData.player == localPlayer then continue end
-        if friendProtectionEnabled and friendCache[playerData.player] then continue end
-        
-        local character = playerData.player.Character
-        if not character then continue end
-        
-        local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-        if not humanoidRootPart then continue end
-        
-        if humanoidRootPart.Size == TARGET_SIZE and humanoidRootPart.Transparency == TARGET_TRANSPARENCY then
-            continue
-        end
-        
-        humanoidRootPart.Size = TARGET_SIZE
-        humanoidRootPart.Transparency = TARGET_TRANSPARENCY
-        humanoidRootPart.CanCollide = false
-        
-        processedPlayers[playerData.player] = os.time()
-    end
-end
-
--- Create batches from player list
-local function createBatches(players)
-    local batches = {}
-    for i = 1, #players, BATCH_SIZE do
-        local batch = {}
-        for j = i, math.min(i + BATCH_SIZE - 1, #players) do
-            table.insert(batch, {player = players[j]})
-        end
-        table.insert(batches, batch)
-    end
-    return batches
-end
-
--- Process all batches with controlled concurrency
-local function processAllBatches()
-    if activeBatches >= maxConcurrentBatches then return end
-    if not killAllEnabled then return end
-    
-    local playersToProcess = {}
-    for player, _ in pairs(playerBatchQueue) do
-        if player and player.Parent then
-            table.insert(playersToProcess, player)
-        end
-    end
-    
-    if #playersToProcess == 0 then return end
-    
-    local batches = createBatches(playersToProcess)
-    activeBatches = #batches
-    
-    for i, batch in ipairs(batches) do
-        spawn(function()
-            processPlayerBatch(batch)
-            wait(BATCH_DELAY * i)
-            activeBatches = activeBatches - 1
+            return oldNamecall(self, ...)
         end)
-    end
-    
-    playerBatchQueue = {}
+
+        mt.__index = newcclosure(function(self, key)
+            if HookState.cutsceneEnabled
+                and typeof(self) == "Instance"
+                and key == "InvokeServer"
+                and self.Name == "RequestTeleportAsync"
+                and self.Parent and self.Parent.Name == "Remotes" then
+                return function() return nil end
+            end
+            return oldIndex(self, key)
+        end)
+
+        setreadonly(mt, true)
+        HookState.installed = true
+    end)
 end
 
--- Add players to batch queue
-local function queuePlayersForBatchProcessing(players)
-    for _, player in ipairs(players) do
-        if player and player ~= localPlayer and (not friendProtectionEnabled or not friendCache[player]) then
-            playerBatchQueue[player] = true
+-- ============================================================
+--  GLASS UI FRAMEWORK (NO RAYFIELD NEEDED)
+-- ============================================================
+local sg = Instance.new("ScreenGui")
+sg.Name = "SGX_GlassUI"
+sg.ResetOnSpawn = false
+sg.DisplayOrder = 2147483640
+sg.IgnoreGuiInset = true
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function() sg.Parent = UI_PARENT end)
+
+-- Toast Notification System
+local toastHolder = Instance.new("Frame")
+toastHolder.Name = "ToastHolder"
+toastHolder.Parent = sg
+toastHolder.AnchorPoint = Vector2.new(1, 0)
+toastHolder.Position = UDim2.new(1, -12, 0, 12)
+toastHolder.Size = UDim2.new(0, 232, 0, 200)
+toastHolder.BackgroundTransparency = 1
+toastHolder.ZIndex = 90
+
+local toastList = Instance.new("UIListLayout", toastHolder)
+toastList.FillDirection = Enum.FillDirection.Vertical
+toastList.HorizontalAlignment = Enum.HorizontalAlignment.Right
+toastList.VerticalAlignment = Enum.VerticalAlignment.Top
+toastList.Padding = UDim.new(0, 6)
+toastList.SortOrder = Enum.SortOrder.LayoutOrder
+
+local toastSeq = 0
+local function Notify(opts, optContent, optDur)
+    local title, content, duration
+    if type(opts) == "table" then
+        title    = tostring(opts.Title or "Squid Game X")
+        content  = tostring(opts.Content or "")
+        duration = tonumber(opts.Duration) or 3.5
+    else
+        title    = tostring(opts or "Squid Game X")
+        content  = tostring(optContent or "")
+        duration = tonumber(optDur) or 3.5
+    end
+    toastSeq = toastSeq + 1
+
+    local slot = Instance.new("Frame")
+    slot.Size = UDim2.new(1, 0, 0, 48)
+    slot.BackgroundTransparency = 1
+    slot.LayoutOrder = -toastSeq
+    slot.ZIndex = 91
+    slot.Parent = toastHolder
+
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, 0, 1, 0)
+    card.Position = UDim2.new(0, 260, 0, 0)
+    card.BackgroundColor3 = THEME.BG_DARK
+    card.BackgroundTransparency = 0.08
+    card.BorderSizePixel = 0
+    card.ClipsDescendants = true
+    card.ZIndex = 92
+    card.Parent = slot
+    makeCorner(card, 10)
+    local st = makeStroke(card, THEME.WHITE, 1.2, 0.45)
+    addGrad(st, 30)
+
+    local tLbl = Instance.new("TextLabel")
+    tLbl.Size = UDim2.new(1, -20, 0, 16)
+    tLbl.Position = UDim2.new(0, 10, 0, 6)
+    tLbl.BackgroundTransparency = 1
+    tLbl.Text = title
+    tLbl.TextColor3 = THEME.CYAN
+    tLbl.Font = Enum.Font.GothamBold
+    tLbl.TextSize = 11
+    tLbl.TextXAlignment = Enum.TextXAlignment.Left
+    tLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    tLbl.ZIndex = 93
+    tLbl.Parent = card
+
+    local cLbl = Instance.new("TextLabel")
+    cLbl.Size = UDim2.new(1, -20, 0, 20)
+    cLbl.Position = UDim2.new(0, 10, 0, 22)
+    cLbl.BackgroundTransparency = 1
+    cLbl.Text = content
+    cLbl.TextColor3 = THEME.TEXT
+    cLbl.Font = Enum.Font.Gotham
+    cLbl.TextSize = 10
+    cLbl.TextXAlignment = Enum.TextXAlignment.Left
+    cLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    cLbl.ZIndex = 93
+    cLbl.Parent = card
+
+    local bar = Instance.new("Frame")
+    bar.AnchorPoint = Vector2.new(0, 1)
+    bar.Position = UDim2.new(0, 0, 1, 0)
+    bar.Size = UDim2.new(1, 0, 0, 2)
+    bar.BackgroundColor3 = THEME.WHITE
+    bar.BorderSizePixel = 0
+    bar.ZIndex = 93
+    bar.Parent = card
+    addGrad(bar, 0)
+
+    TweenService:Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        Position = UDim2.new(0, 0, 0, 0)
+    }):Play()
+    TweenService:Create(bar, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
+        Size = UDim2.new(0, 0, 0, 2)
+    }):Play()
+
+    task.delay(duration, function()
+        if not card.Parent then return end
+        local tw = TweenService:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+            Position = UDim2.new(0, 260, 0, 0)
+        })
+        tw:Play()
+        tw.Completed:Connect(function() pcall(function() slot:Destroy() end) end)
+    end)
+end
+
+-- Floating "SG" Glass Button
+local floatBtn = Instance.new("TextButton")
+floatBtn.Name = "SG_Floating"
+floatBtn.Parent = sg
+floatBtn.AnchorPoint = Vector2.new(0, 0)
+floatBtn.Size = UDim2.new(0, 48, 0, 48)
+floatBtn.Position = UDim2.new(1, -64, 0.5, -24)
+floatBtn.BackgroundColor3 = THEME.BG_DARK
+floatBtn.BackgroundTransparency = 0.14
+floatBtn.BorderSizePixel = 0
+floatBtn.Text = "SG"
+floatBtn.TextColor3 = THEME.TEXT
+floatBtn.Font = Enum.Font.GothamBlack
+floatBtn.TextSize = 15
+floatBtn.AutoButtonColor = false
+floatBtn.Active = true
+floatBtn.Visible = false
+floatBtn.ZIndex = 60
+makeCorner(floatBtn, 24)
+local fbStroke = makeStroke(floatBtn, THEME.WHITE, 1.8, 0.25)
+addGrad(fbStroke, 45)
+
+-- Main Glass Window
+local win = Instance.new("Frame")
+win.Name = "MainWindow"
+win.Parent = sg
+win.AnchorPoint = Vector2.new(0.5, 0.5)
+win.Size = UDim2.new(0, 468, 0, 308)
+win.Position = UDim2.new(0.5, 0, 0.5, 0)
+win.BackgroundColor3 = THEME.BG_DARK
+win.BackgroundTransparency = 0.12
+win.BorderSizePixel = 0
+win.Active = true
+win.ClipsDescendants = true
+win.ZIndex = 10
+makeCorner(win, 16)
+
+local winStroke = makeStroke(win, THEME.WHITE, 1.4, 0.50)
+addGrad(winStroke, 35)
+
+local winScale = Instance.new("UIScale", win)
+local function computeFitScale()
+    local cam = Workspace.CurrentCamera
+    if not cam then return 1 end
+    local vp = cam.ViewportSize
+    local sx = (vp.X - 24) / 468
+    local sy = (vp.Y - 24) / 308
+    return math.clamp(math.min(sx, sy, 1), 0.72, 1)
+end
+local targetScale = computeFitScale()
+winScale.Scale = targetScale * 0.85
+
+if Workspace.CurrentCamera then
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+        targetScale = computeFitScale()
+        if win.Visible then winScale.Scale = targetScale end
+    end)
+end
+
+-- Top Glow Accent
+local winGlow = Instance.new("Frame")
+winGlow.AnchorPoint = Vector2.new(0.5, 0)
+winGlow.Position = UDim2.new(0.5, 0, 0, 0)
+winGlow.Size = UDim2.new(0.6, 0, 0, 2)
+winGlow.BackgroundColor3 = THEME.WHITE
+winGlow.BorderSizePixel = 0
+winGlow.ZIndex = 15
+winGlow.Parent = win
+addGrad(winGlow, 0)
+
+-- Header + Drag Grip
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 42)
+header.BackgroundColor3 = THEME.BG_SIDE
+header.BackgroundTransparency = 0.35
+header.BorderSizePixel = 0
+header.Active = true
+header.ZIndex = 12
+header.Parent = win
+
+local gripPill = Instance.new("Frame")
+gripPill.AnchorPoint = Vector2.new(0.5, 0.5)
+gripPill.Position = UDim2.new(0.5, 0, 0, 7)
+gripPill.Size = UDim2.new(0, 50, 0, 4)
+gripPill.BackgroundColor3 = THEME.TEXT_DIM
+gripPill.BackgroundTransparency = 0.35
+gripPill.BorderSizePixel = 0
+gripPill.ZIndex = 14
+gripPill.Parent = header
+makeCorner(gripPill, 2)
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1, -60, 0, 22)
+titleLbl.Position = UDim2.new(0, 14, 0, 15)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "SQUID GAME X  •  by NANI & NITHISH"
+titleLbl.TextColor3 = THEME.TEXT
+titleLbl.Font = Enum.Font.GothamBlack
+titleLbl.TextSize = 12
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.ZIndex = 14
+titleLbl.Parent = header
+addGrad(titleLbl, 0, THEME.WHITE, THEME.CYAN)
+
+local closeWinBtn = Instance.new("TextButton")
+closeWinBtn.Size = UDim2.new(0, 26, 0, 22)
+closeWinBtn.Position = UDim2.new(1, -36, 0, 12)
+closeWinBtn.BackgroundColor3 = THEME.BTN_BG
+closeWinBtn.BackgroundTransparency = 0.3
+closeWinBtn.BorderSizePixel = 0
+closeWinBtn.Text = "✕"
+closeWinBtn.TextColor3 = THEME.TEXT
+closeWinBtn.Font = Enum.Font.GothamBold
+closeWinBtn.TextSize = 12
+closeWinBtn.ZIndex = 16
+closeWinBtn.Parent = header
+makeCorner(closeWinBtn, 7)
+
+-- Smooth Global Drag on Header Grip
+makeDraggable(header, win, function(active)
+    gripPill.BackgroundColor3 = active and THEME.CYAN or THEME.TEXT_DIM
+    gripPill.BackgroundTransparency = active and 0 or 0.35
+end)
+
+-- Open / Minimize Animations
+local isOpen, isAnimating = true, false
+
+local function openWin()
+    if isOpen or isAnimating then return end
+    isAnimating = true
+    isOpen = true
+    win.Visible = true
+    winScale.Scale = targetScale * 0.85
+    floatBtn.Visible = false
+    local tw = TweenService:Create(winScale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale })
+    tw:Play()
+    tw.Completed:Connect(function() isAnimating = false end)
+end
+
+local function closeWin()
+    if not isOpen or isAnimating then return end
+    isAnimating = true
+    isOpen = false
+    local tw = TweenService:Create(winScale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Scale = targetScale * 0.82 })
+    tw:Play()
+    tw.Completed:Connect(function()
+        win.Visible = false
+        floatBtn.Visible = true
+        isAnimating = false
+    end)
+end
+
+closeWinBtn.Activated:Connect(closeWin)
+
+-- Floating Button Drag + Tap
+do
+    local fDrag, fMoved = false, false
+    local fInput, fStart, fPos
+    local lastTap = 0
+
+    floatBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            fDrag = true; fMoved = false; fInput = input; fStart = input.Position
+            local abs = floatBtn.AbsolutePosition
+            fPos = Vector2.new(abs.X, abs.Y)
         end
-    end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if fDrag and (input == fInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
+            local delta = input.Position - fStart
+            if not fMoved and (math.abs(delta.X) > 8 or math.abs(delta.Y) > 8) then
+                fMoved = true
+            end
+            if fMoved and Workspace.CurrentCamera then
+                local vp = Workspace.CurrentCamera.ViewportSize
+                floatBtn.Position = UDim2.new(
+                    0, math.clamp(fPos.X + delta.X, 4, math.max(4, vp.X - 52)),
+                    0, math.clamp(fPos.Y + delta.Y, 4, math.max(4, vp.Y - 52))
+                )
+            end
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if fDrag and (input == fInput or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+            if not fMoved and tick() - lastTap > 0.3 then
+                lastTap = tick()
+                openWin()
+            end
+            fDrag = false; fInput = nil
+        end
+    end)
 end
 
--- Bulk friend detection
-local function bulkDetectFriends()
-    local allPlayers = Players:GetPlayers()
-    
-    for _, player in ipairs(allPlayers) do
-        if player ~= localPlayer then
-            local success, isFriend = pcall(function()
-                return player:IsFriendsWith(localPlayerUserId)
-            end)
-            
-            if success and isFriend then
-                friendCache[player] = true
+-- Left Sidebar
+local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 114, 1, -48)
+sidebar.Position = UDim2.new(0, 6, 0, 44)
+sidebar.BackgroundColor3 = THEME.BG_SIDE
+sidebar.BackgroundTransparency = 0.25
+sidebar.BorderSizePixel = 0
+sidebar.ZIndex = 12
+sidebar.Parent = win
+makeCorner(sidebar, 11)
+makeStroke(sidebar, THEME.WHITE, 1, 0.88)
+
+local sideList = Instance.new("ScrollingFrame")
+sideList.Size = UDim2.new(1, -8, 1, -30)
+sideList.Position = UDim2.new(0, 4, 0, 6)
+sideList.BackgroundTransparency = 1
+sideList.BorderSizePixel = 0
+sideList.ScrollBarThickness = 2
+sideList.ScrollBarImageColor3 = THEME.CYAN
+sideList.CanvasSize = UDim2.new(0, 0, 0, 0)
+sideList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+sideList.ScrollingDirection = Enum.ScrollingDirection.Y
+sideList.ZIndex = 13
+sideList.Parent = sidebar
+
+local sLayout = Instance.new("UIListLayout", sideList)
+sLayout.Padding = UDim.new(0, 4)
+sLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local sideFooter = Instance.new("TextLabel")
+sideFooter.Size = UDim2.new(1, -6, 0, 20)
+sideFooter.Position = UDim2.new(0, 3, 1, -22)
+sideFooter.BackgroundTransparency = 1
+sideFooter.Text = "NANI & NITHISH"
+sideFooter.TextColor3 = THEME.CYAN
+sideFooter.Font = Enum.Font.GothamBlack
+sideFooter.TextSize = 8
+sideFooter.ZIndex = 13
+sideFooter.Parent = sidebar
+
+-- Right Content Container
+local pagesHolder = Instance.new("Frame")
+pagesHolder.Size = UDim2.new(1, -132, 1, -50)
+pagesHolder.Position = UDim2.new(0, 125, 0, 45)
+pagesHolder.BackgroundTransparency = 1
+pagesHolder.ZIndex = 12
+pagesHolder.Parent = win
+
+-- Tab Creator
+local allTabBtns, allPages = {}, {}
+local tabOrder = 0
+
+local function CreateTab(name)
+    tabOrder = tabOrder + 1
+
+    local tBtn = Instance.new("TextButton")
+    tBtn.Size = UDim2.new(1, -2, 0, 30)
+    tBtn.BackgroundColor3 = THEME.WHITE
+    tBtn.BackgroundTransparency = 1
+    tBtn.BorderSizePixel = 0
+    tBtn.Text = "  " .. name
+    tBtn.TextColor3 = THEME.TEXT_DIM
+    tBtn.Font = Enum.Font.GothamBold
+    tBtn.TextSize = 11
+    tBtn.TextXAlignment = Enum.TextXAlignment.Left
+    tBtn.AutoButtonColor = false
+    tBtn.LayoutOrder = tabOrder
+    tBtn.ZIndex = 14
+    tBtn.Parent = sideList
+    makeCorner(tBtn, 8)
+    local tGrad = addGrad(tBtn, 25)
+    tGrad.Enabled = false
+
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 3
+    page.ScrollBarImageColor3 = THEME.CYAN
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.ScrollingDirection = Enum.ScrollingDirection.Y
+    page.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
+    page.Visible = false
+    page.ZIndex = 13
+    page.Parent = pagesHolder
+
+    local pLayout = Instance.new("UIListLayout", page)
+    pLayout.Padding = UDim.new(0, 6)
+    pLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+    local pPad = Instance.new("UIPadding", page)
+    pPad.PaddingRight = UDim.new(0, 6)
+    pPad.PaddingBottom = UDim.new(0, 8)
+
+    local function activate()
+        for i, b in ipairs(allTabBtns) do
+            b.btn.BackgroundTransparency = 1
+            b.grad.Enabled = false
+            b.btn.TextColor3 = THEME.TEXT_DIM
+            allPages[i].Visible = false
+        end
+        tBtn.BackgroundTransparency = 0.14
+        tGrad.Enabled = true
+        tBtn.TextColor3 = THEME.WHITE
+        page.Visible = true
+    end
+
+    tBtn.Activated:Connect(activate)
+    table.insert(allTabBtns, { btn = tBtn, grad = tGrad })
+    table.insert(allPages, page)
+
+    if #allTabBtns == 1 then activate() end
+
+    local Tab = {}
+    local itemOrder = 0
+    local function nextOrder()
+        itemOrder = itemOrder + 1
+        return itemOrder
+    end
+
+    function Tab:CreateSection(text)
+        local wrap = Instance.new("Frame")
+        wrap.Size = UDim2.new(1, 0, 0, 20)
+        wrap.BackgroundTransparency = 1
+        wrap.LayoutOrder = nextOrder()
+        wrap.ZIndex = 14
+        wrap.Parent = page
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -4, 0, 14)
+        lbl.Position = UDim2.new(0, 2, 0, 2)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = string.upper(tostring(text))
+        lbl.TextColor3 = THEME.CYAN
+        lbl.Font = Enum.Font.GothamBlack
+        lbl.TextSize = 9
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 15
+        lbl.Parent = wrap
+
+        local line = Instance.new("Frame")
+        line.Size = UDim2.new(1, 0, 0, 1)
+        line.Position = UDim2.new(0, 0, 1, -1)
+        line.BackgroundColor3 = THEME.WHITE
+        line.BackgroundTransparency = 0.65
+        line.BorderSizePixel = 0
+        line.ZIndex = 15
+        line.Parent = wrap
+        addGrad(line, 0)
+    end
+
+    function Tab:CreateToggle(cfg)
+        local val = cfg.CurrentValue == true
+        local cb  = cfg.Callback or function() end
+
+        local card = Instance.new("Frame")
+        card.Size = UDim2.new(1, 0, 0, 36)
+        card.BackgroundColor3 = THEME.BG_CARD
+        card.BackgroundTransparency = 0.22
+        card.BorderSizePixel = 0
+        card.LayoutOrder = nextOrder()
+        card.ZIndex = 14
+        card.Parent = page
+        makeCorner(card, 9)
+        makeStroke(card, THEME.WHITE, 1, 0.87)
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -60, 1, 0)
+        lbl.Position = UDim2.new(0, 11, 0, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = tostring(cfg.Name or "Toggle")
+        lbl.TextColor3 = THEME.TEXT
+        lbl.Font = Enum.Font.GothamSemibold
+        lbl.TextSize = 11
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextTruncate = Enum.TextTruncate.AtEnd
+        lbl.ZIndex = 15
+        lbl.Parent = card
+
+        local sw = Instance.new("Frame")
+        sw.Size = UDim2.new(0, 38, 0, 20)
+        sw.Position = UDim2.new(1, -48, 0.5, -10)
+        sw.BackgroundColor3 = THEME.TRACK_OFF
+        sw.BorderSizePixel = 0
+        sw.ZIndex = 15
+        sw.Parent = card
+        makeCorner(sw, 10)
+        local swGrad = addGrad(sw, 0)
+        swGrad.Enabled = val
+        if val then sw.BackgroundColor3 = THEME.WHITE end
+
+        local knob = Instance.new("Frame")
+        knob.Size = UDim2.new(0, 14, 0, 14)
+        knob.Position = val and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+        knob.BackgroundColor3 = THEME.WHITE
+        knob.BorderSizePixel = 0
+        knob.ZIndex = 16
+        knob.Parent = sw
+        makeCorner(knob, 7)
+
+        local hit = Instance.new("TextButton")
+        hit.Size = UDim2.new(1, 0, 1, 0)
+        hit.BackgroundTransparency = 1
+        hit.Text = ""
+        hit.ZIndex = 17
+        hit.Parent = card
+
+        local function setState(newVal, silent)
+            val = newVal
+            if val then
+                sw.BackgroundColor3 = THEME.WHITE
+                swGrad.Enabled = true
+                TweenService:Create(knob, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Position = UDim2.new(1, -17, 0.5, -7)
+                }):Play()
             else
-                friendCache[player] = nil
+                swGrad.Enabled = false
+                sw.BackgroundColor3 = THEME.TRACK_OFF
+                TweenService:Create(knob, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Position = UDim2.new(0, 3, 0.5, -7)
+                }):Play()
             end
+            if not silent then task.spawn(pcall, cb, val) end
         end
+
+        hit.Activated:Connect(function() setState(not val, false) end)
+        return { Set = setState }
     end
-end
 
--- Bulk character check and queue
-local function bulkCharacterCheck()
-    if not killAllEnabled then return end
-    
-    local allPlayers = Players:GetPlayers()
-    local playersToProcess = {}
-    
-    for _, player in ipairs(allPlayers) do
-        if player ~= localPlayer and (not friendProtectionEnabled or not friendCache[player]) and player.Character then
-            local humanoidRootPart = player.Character:FindFirstChild("HumanoidRootPart")
-            if humanoidRootPart and (humanoidRootPart.Size ~= TARGET_SIZE or humanoidRootPart.Transparency ~= TARGET_TRANSPARENCY) then
-                table.insert(playersToProcess, player)
-            end
-        end
-    end
-    
-    if #playersToProcess > 0 then
-        queuePlayersForBatchProcessing(playersToProcess)
-    end
-end
+    function Tab:CreateButton(cfg)
+        local cb = cfg.Callback or function() end
 
--- Optimized initialization
-local function bulkInitialize()
-    bulkDetectFriends()
-    
-    if killAllEnabled then
-        local allPlayers = Players:GetPlayers()
-        queuePlayersForBatchProcessing(allPlayers)
-    end
-end
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, 0, 0, 34)
+        btn.BackgroundColor3 = THEME.BG_CARD
+        btn.BackgroundTransparency = 0.20
+        btn.BorderSizePixel = 0
+        btn.Text = ""
+        btn.AutoButtonColor = false
+        btn.LayoutOrder = nextOrder()
+        btn.ZIndex = 14
+        btn.Parent = page
+        makeCorner(btn, 9)
+        local st = makeStroke(btn, THEME.CYAN, 1, 0.78)
 
--- Event handlers with bulk processing
-Players.PlayerAdded:Connect(function(player)
-    spawn(function()
-        wait(0.5)
-        bulkDetectFriends()
-        if killAllEnabled then
-            queuePlayersForBatchProcessing({player})
-        end
-    end)
-end)
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -34, 1, 0)
+        lbl.Position = UDim2.new(0, 11, 0, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = tostring(cfg.Name or "Button")
+        lbl.TextColor3 = THEME.TEXT
+        lbl.Font = Enum.Font.GothamSemibold
+        lbl.TextSize = 11
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextTruncate = Enum.TextTruncate.AtEnd
+        lbl.ZIndex = 15
+        lbl.Parent = btn
 
-Players.PlayerRemoving:Connect(function(player)
-    friendCache[player] = nil
-    processedPlayers[player] = nil
-    playerBatchQueue[player] = nil
-end)
+        local arr = Instance.new("TextLabel")
+        arr.Size = UDim2.new(0, 18, 1, 0)
+        arr.Position = UDim2.new(1, -24, 0, 0)
+        arr.BackgroundTransparency = 1
+        arr.Text = "›"
+        arr.TextColor3 = THEME.CYAN
+        arr.Font = Enum.Font.GothamBlack
+        arr.TextSize = 16
+        arr.ZIndex = 15
+        arr.Parent = btn
 
--- Character added events with bulk handling
-local characterAddedConnections = {}
-local function setupPlayerCharacterEvents(player)
-    if characterAddedConnections[player] then
-        characterAddedConnections[player]:Disconnect()
-    end
-    
-    characterAddedConnections[player] = player.CharacterAdded:Connect(function(character)
-        spawn(function()
-            wait(0.3)
-            if killAllEnabled and (not friendProtectionEnabled or not friendCache[player]) then
-                queuePlayersForBatchProcessing({player})
-            end
-        end)
-    end)
-end
-
--- Setup events for all players
-for _, player in ipairs(Players:GetPlayers()) do
-    if player ~= localPlayer then
-        setupPlayerCharacterEvents(player)
-    end
-end
-
--- Main processing loop
-RunService.Heartbeat:Connect(function()
-    if killAllEnabled then
-        processAllBatches()
-    end
-end)
-
--- Maintenance loop (runs less frequently)
-local lastMaintenanceCheck = 0
-RunService.Heartbeat:Connect(function()
-    local currentTime = os.time()
-    if currentTime - lastMaintenanceCheck >= 3 then
-        lastMaintenanceCheck = currentTime
-        
-        bulkDetectFriends()
-        if killAllEnabled then
-            bulkCharacterCheck()
-        end
-        
-        for player, timestamp in pairs(processedPlayers) do
-            if currentTime - timestamp > 60 then
-                processedPlayers[player] = nil
-            end
-        end
-    end
-end)
-
--- Initialize with delay
-delay(1, function()
-    bulkInitialize()
-    print("Ultra optimized bulk processing Hitbox Expander loaded!")
-end)
-
--- Rayfield UI Toggles
-PlayerTab:CreateToggle({
-   Name = "Kill All Players",
-   CurrentValue = killAllEnabled,
-   Flag = "KillAllToggle",
-   Callback = function(Value)
-       killAllEnabled = Value
-       if killAllEnabled then
-           local allPlayers = Players:GetPlayers()
-           queuePlayersForBatchProcessing(allPlayers)
-       end
-   end,
-})
-
-PlayerTab:CreateToggle({
-   Name = "Friend Protection{For Kill All Player}",
-   CurrentValue = friendProtectionEnabled,
-   Flag = "FriendProtectionToggle",
-   Callback = function(Value)
-       friendProtectionEnabled = Value
-       if killAllEnabled then
-           local allPlayers = Players:GetPlayers()
-           queuePlayersForBatchProcessing(allPlayers)
-       end
-   end,
-})
-
--- Hitbox Expander
-MiscellaneousTab:CreateSection("Hitbox Expander")
---====================================================
--- SERVICES
---====================================================
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-
-local localPlayer = Players.LocalPlayer
-local localPlayerUserId = localPlayer.UserId
-
---====================================================
--- CONFIG
---====================================================
-local hitboxEnabled = false
-local friendProtectionEnabled = true
-
-local TARGET_SIZE = Vector3.new(16, 16, 16)
-local TARGET_TRANSPARENCY = 1 -- FIXED ALWAYS 1
-
-local BATCH_SIZE = 10
-local BATCH_DELAY = 0.1
-
---====================================================
--- RUNTIME
---====================================================
-local playerBatchQueue = {}
-local activeBatches = 0
-local maxConcurrentBatches = 2
-local processedPlayers = {}
-local friendCache = {}
-local customProtected = {}
-
---====================================================
--- RESET ONE PLAYER HITBOX
---====================================================
-local function resetPlayerHitbox(plr)
-    if not plr then return end
-    local char = plr.Character
-    if not char then return end
-    local hrp = char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
-
-    hrp.Size = Vector3.new(2,2,1)
-    hrp.Transparency = 1
-    hrp.CanCollide = true
-end
-
---====================================================
--- RESET ALL
---====================================================
-local function resetAllHitboxes()
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= localPlayer then
-            resetPlayerHitbox(plr)
-        end
-    end
-end
-
---====================================================
--- PROTECTION CHECK
---====================================================
-local function isUserProtected(plr)
-    if friendProtectionEnabled and friendCache[plr.UserId] then return true end
-    if customProtected[plr.Name] then return true end
-    return false
-end
-
---====================================================
--- FRIEND DETECTION
---====================================================
-local function bulkDetectFriends()
-    local newCache = {}
-
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= localPlayer then
-            local s, isFriend = pcall(function()
-                return player:IsFriendsWith(localPlayerUserId)
+        btn.Activated:Connect(function()
+            TweenService:Create(st, TweenInfo.new(0.1), { Transparency = 0.25 }):Play()
+            TweenService:Create(btn, TweenInfo.new(0.1), { BackgroundTransparency = 0.05 }):Play()
+            task.delay(0.14, function()
+                if btn.Parent then
+                    TweenService:Create(st, TweenInfo.new(0.2), { Transparency = 0.78 }):Play()
+                    TweenService:Create(btn, TweenInfo.new(0.2), { BackgroundTransparency = 0.20 }):Play()
+                end
             end)
-            if s and isFriend then
-                newCache[player.UserId] = true
+            task.spawn(pcall, cb)
+        end)
+        return btn
+    end
+
+    function Tab:CreateSlider(cfg)
+        local range  = cfg.Range or { 0, 100 }
+        local minV   = tonumber(range[1]) or 0
+        local maxV   = tonumber(range[2]) or 100
+        local inc    = tonumber(cfg.Increment) or 1
+        local suffix = tostring(cfg.Suffix or "")
+        local val    = math.clamp(tonumber(cfg.CurrentValue) or minV, minV, maxV)
+        local cb     = cfg.Callback or function() end
+
+        local function fmt(n)
+            if inc < 1 then return string.format("%.2f", n) end
+            return tostring(math.floor(n + 0.5))
+        end
+
+        local card = Instance.new("Frame")
+        card.Size = UDim2.new(1, 0, 0, 48)
+        card.BackgroundColor3 = THEME.BG_CARD
+        card.BackgroundTransparency = 0.22
+        card.BorderSizePixel = 0
+        card.LayoutOrder = nextOrder()
+        card.ZIndex = 14
+        card.Parent = page
+        makeCorner(card, 9)
+        makeStroke(card, THEME.WHITE, 1, 0.87)
+
+        local nameLbl = Instance.new("TextLabel")
+        nameLbl.Size = UDim2.new(0.68, -10, 0, 16)
+        nameLbl.Position = UDim2.new(0, 11, 0, 5)
+        nameLbl.BackgroundTransparency = 1
+        nameLbl.Text = tostring(cfg.Name or "Slider")
+        nameLbl.TextColor3 = THEME.TEXT
+        nameLbl.Font = Enum.Font.GothamSemibold
+        nameLbl.TextSize = 11
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+        nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        nameLbl.ZIndex = 15
+        nameLbl.Parent = card
+
+        local valLbl = Instance.new("TextLabel")
+        valLbl.Size = UDim2.new(0.32, -10, 0, 16)
+        valLbl.Position = UDim2.new(0.68, 0, 0, 5)
+        valLbl.BackgroundTransparency = 1
+        valLbl.Text = fmt(val) .. suffix
+        valLbl.TextColor3 = THEME.CYAN
+        valLbl.Font = Enum.Font.GothamBold
+        valLbl.TextSize = 10
+        valLbl.TextXAlignment = Enum.TextXAlignment.Right
+        valLbl.ZIndex = 15
+        valLbl.Parent = card
+
+        local hit = Instance.new("Frame")
+        hit.Size = UDim2.new(1, -22, 0, 22)
+        hit.Position = UDim2.new(0, 11, 0, 22)
+        hit.BackgroundTransparency = 1
+        hit.Active = true
+        hit.ZIndex = 16
+        hit.Parent = card
+
+        local track = Instance.new("Frame")
+        track.Size = UDim2.new(1, 0, 0, 6)
+        track.Position = UDim2.new(0, 0, 0.5, -3)
+        track.BackgroundColor3 = THEME.TRACK_OFF
+        track.BorderSizePixel = 0
+        track.ZIndex = 15
+        track.Parent = hit
+        makeCorner(track, 3)
+
+        local fill = Instance.new("Frame")
+        fill.Size = UDim2.new(0, 0, 1, 0)
+        fill.BackgroundColor3 = THEME.WHITE
+        fill.BorderSizePixel = 0
+        fill.ZIndex = 16
+        fill.Parent = track
+        makeCorner(fill, 3)
+        addGrad(fill, 0)
+
+        local knob = Instance.new("Frame")
+        knob.AnchorPoint = Vector2.new(0.5, 0.5)
+        knob.Size = UDim2.new(0, 14, 0, 14)
+        knob.Position = UDim2.new(0, 0, 0.5, 0)
+        knob.BackgroundColor3 = THEME.WHITE
+        knob.BorderSizePixel = 0
+        knob.ZIndex = 17
+        knob.Parent = track
+        makeCorner(knob, 7)
+        makeStroke(knob, THEME.CYAN, 1.8, 0.1)
+
+        local function renderVal(v)
+            val = math.clamp(v, minV, maxV)
+            local span = math.max(0.0001, maxV - minV)
+            local alpha = math.clamp((val - minV) / span, 0, 1)
+            fill.Size = UDim2.new(alpha, 0, 1, 0)
+            knob.Position = UDim2.new(alpha, 0, 0.5, 0)
+            valLbl.Text = fmt(val) .. suffix
+        end
+        renderVal(val)
+
+        local sDrag, sInput = false, nil
+        local function applyFromX(absX)
+            local tw = math.max(1, track.AbsoluteSize.X)
+            local alpha = math.clamp((absX - track.AbsolutePosition.X) / tw, 0, 1)
+            local raw = minV + alpha * (maxV - minV)
+            local snapped = math.floor((raw - minV) / inc + 0.5) * inc + minV
+            snapped = math.clamp(snapped, minV, maxV)
+            if snapped ~= val then
+                renderVal(snapped)
+                task.spawn(pcall, cb, snapped)
+            end
+        end
+
+        hit.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                sDrag = true; sInput = input; applyFromX(input.Position.X)
+            end
+        end)
+        UserInputService.InputChanged:Connect(function(input)
+            if sDrag and (input == sInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
+                applyFromX(input.Position.X)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            if sDrag and (input == sInput or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+                sDrag = false; sInput = nil
+            end
+        end)
+
+        local handle = {}
+        function handle:UpdateRange(newRange)
+            minV = tonumber(newRange[1]) or minV
+            maxV = tonumber(newRange[2]) or maxV
+            renderVal(val)
+        end
+        function handle:UpdateValue(newVal)
+            renderVal(tonumber(newVal) or val)
+        end
+        return handle
+    end
+
+    function Tab:CreateInput(cfg)
+        local cb = cfg.Callback or function() end
+
+        local card = Instance.new("Frame")
+        card.Size = UDim2.new(1, 0, 0, 52)
+        card.BackgroundColor3 = THEME.BG_CARD
+        card.BackgroundTransparency = 0.22
+        card.BorderSizePixel = 0
+        card.LayoutOrder = nextOrder()
+        card.ZIndex = 14
+        card.Parent = page
+        makeCorner(card, 9)
+        makeStroke(card, THEME.WHITE, 1, 0.87)
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -20, 0, 15)
+        lbl.Position = UDim2.new(0, 11, 0, 5)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = tostring(cfg.Name or "Input")
+        lbl.TextColor3 = THEME.TEXT
+        lbl.Font = Enum.Font.GothamSemibold
+        lbl.TextSize = 10
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 15
+        lbl.Parent = card
+
+        local box = Instance.new("TextBox")
+        box.Size = UDim2.new(1, -22, 0, 24)
+        box.Position = UDim2.new(0, 11, 0, 22)
+        box.BackgroundColor3 = THEME.BG_DARK
+        box.BackgroundTransparency = 0.2
+        box.BorderSizePixel = 0
+        box.PlaceholderText = tostring(cfg.PlaceholderText or "Type here...")
+        box.PlaceholderColor3 = THEME.TEXT_DIM
+        box.Text = ""
+        box.TextColor3 = THEME.TEXT
+        box.Font = Enum.Font.Gotham
+        box.TextSize = 11
+        box.TextXAlignment = Enum.TextXAlignment.Left
+        box.ClearTextOnFocus = false
+        box.ZIndex = 16
+        box.Parent = card
+        makeCorner(box, 6)
+        makeStroke(box, THEME.CYAN, 1, 0.72)
+        local pad = Instance.new("UIPadding", box)
+        pad.PaddingLeft = UDim.new(0, 8); pad.PaddingRight = UDim.new(0, 8)
+
+        box.FocusLost:Connect(function()
+            local txt = box.Text
+            if cfg.RemoveTextAfterFocusLost then box.Text = "" end
+            task.spawn(pcall, cb, txt)
+        end)
+        return box
+    end
+
+    return Tab
+end
+
+-- Create all 6 Tabs
+local PlayerTab        = CreateTab("Player")
+local GuardTab         = CreateTab("Guard")
+local MiscellaneousTab = CreateTab("Misc")
+local DetectiveTab     = CreateTab("Detective")
+local GamemodeTab      = CreateTab("Gamemode")
+local TeleportTab      = CreateTab("Teleport")
+
+-- Open smoothly
+TweenService:Create(winScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
+
+-- Shared Friend Protection state for Guard auto-kill
+local guardFriendProtection = true
+
+-- ============================================================
+--  SUB-GUI BUILDERS (ALL STYLED IN MIDNIGHT GLASS)
+-- ============================================================
+local function openAutoWalkGUI()
+    local old = UI_PARENT:FindFirstChild("SGX_AutoWalkGlass")
+    if old then old:Destroy() end
+
+    local waypoints = {
+        Vector3.new(8126.35, 88.50, 3617.58),
+        Vector3.new(8118.12, 81.51, 3575.48),
+        Vector3.new(8116.68, 81.51, 3555.21),
+    }
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "SGX_AutoWalkGlass"
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 2147483642
+    gui.Parent = UI_PARENT
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 186, 0, 88)
+    frame.Position = UDim2.new(0.05, 0, 0.68, 0)
+    frame.BackgroundColor3 = THEME.BG_DARK
+    frame.BackgroundTransparency = 0.14
+    frame.BorderSizePixel = 0
+    frame.Active = true
+    frame.Parent = gui
+    makeCorner(frame, 12)
+    addGrad(makeStroke(frame, THEME.WHITE, 1.3, 0.45), 35)
+
+    local hdr = Instance.new("Frame")
+    hdr.Size = UDim2.new(1, 0, 0, 28)
+    hdr.BackgroundColor3 = THEME.BG_SIDE
+    hdr.BackgroundTransparency = 0.35
+    hdr.BorderSizePixel = 0
+    hdr.Active = true
+    hdr.Parent = frame
+    makeCorner(hdr, 12)
+    makeDraggable(hdr, frame)
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -54, 1, 0)
+    title.Position = UDim2.new(0, 10, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "AutoWalk • N&N"
+    title.TextColor3 = THEME.CYAN
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 11
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = hdr
+
+    local mini = Instance.new("TextButton")
+    mini.Size = UDim2.new(0, 22, 0, 22)
+    mini.Position = UDim2.new(1, -46, 0, 3)
+    mini.BackgroundTransparency = 1
+    mini.Text = "—"
+    mini.TextColor3 = THEME.TEXT
+    mini.Font = Enum.Font.GothamBold
+    mini.TextSize = 13
+    mini.Parent = hdr
+
+    local close = Instance.new("TextButton")
+    close.Size = UDim2.new(0, 22, 0, 22)
+    close.Position = UDim2.new(1, -24, 0, 3)
+    close.BackgroundTransparency = 1
+    close.Text = "✕"
+    close.TextColor3 = THEME.ROSE
+    close.Font = Enum.Font.GothamBold
+    close.TextSize = 12
+    close.Parent = hdr
+
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(1, -20, 0, 38)
+    toggle.Position = UDim2.new(0, 10, 0, 38)
+    toggle.BackgroundColor3 = THEME.BTN_BG
+    toggle.BorderSizePixel = 0
+    toggle.Text = "AUTO WALK : OFF"
+    toggle.TextColor3 = THEME.TEXT
+    toggle.Font = Enum.Font.GothamBlack
+    toggle.TextSize = 11
+    toggle.Parent = frame
+    makeCorner(toggle, 8)
+    local tGrad = addGrad(toggle, 0, THEME.GREEN, THEME.CYAN)
+    tGrad.Enabled = false
+
+    local walking, minimized = false, false
+
+    mini.Activated:Connect(function()
+        minimized = not minimized
+        toggle.Visible = not minimized
+        frame.Size = minimized and UDim2.new(0, 186, 0, 28) or UDim2.new(0, 186, 0, 88)
+        mini.Text = minimized and "+" or "—"
+    end)
+
+    close.Activated:Connect(function()
+        walking = false
+        gui:Destroy()
+    end)
+
+    toggle.Activated:Connect(function()
+        walking = not walking
+        if walking then
+            toggle.Text = "AUTO WALK : ON"
+            toggle.BackgroundColor3 = THEME.WHITE
+            tGrad.Enabled = true
+        else
+            toggle.Text = "AUTO WALK : OFF"
+            tGrad.Enabled = false
+            toggle.BackgroundColor3 = THEME.BTN_BG
+            local char = LP.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum and char.PrimaryPart then hum:MoveTo(char.PrimaryPart.Position) end
+        end
+    end)
+
+    task.spawn(function()
+        while gui.Parent do
+            if walking then
+                for _, pt in ipairs(waypoints) do
+                    if not walking or not gui.Parent then break end
+                    local char = LP.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.Health > 0 then
+                        hum:MoveTo(pt)
+                        hum.MoveToFinished:Wait()
+                        task.wait(0.5)
+                    else
+                        task.wait(0.3)
+                    end
+                end
+            end
+            task.wait(0.1)
+        end
+    end)
+end
+
+local function openIncinerationGUI()
+    local old = UI_PARENT:FindFirstChild("SGX_IncinGlass")
+    if old then old:Destroy() end
+
+    local dataFolder = Workspace:FindFirstChild("Data")
+    local incin = dataFolder and dataFolder:FindFirstChild("IncinerationRoom")
+    if not incin then
+        Notify("Incineration", "Room not found yet! Try inside Coffin Room.", 4)
+        return
+    end
+    local doorParent = incin:FindFirstChild("EntryDoor")
+    local misc       = incin:FindFirstChild("Misc")
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "SGX_IncinGlass"
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 2147483642
+    gui.Parent = UI_PARENT
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 212, 0, 88)
+    frame.Position = UDim2.new(0.5, -106, 0.35, 0)
+    frame.BackgroundColor3 = THEME.BG_DARK
+    frame.BackgroundTransparency = 0.14
+    frame.BorderSizePixel = 0
+    frame.Active = true
+    frame.Parent = gui
+    makeCorner(frame, 12)
+    addGrad(makeStroke(frame, THEME.WHITE, 1.3, 0.45), 35)
+
+    local hdr = Instance.new("Frame")
+    hdr.Size = UDim2.new(1, 0, 0, 28)
+    hdr.BackgroundColor3 = THEME.BG_SIDE
+    hdr.BackgroundTransparency = 0.35
+    hdr.BorderSizePixel = 0
+    hdr.Active = true
+    hdr.Parent = frame
+    makeCorner(hdr, 12)
+    makeDraggable(hdr, frame)
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -54, 1, 0)
+    title.Position = UDim2.new(0, 10, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "Incineration • N&N"
+    title.TextColor3 = THEME.CYAN
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 11
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = hdr
+
+    local mini = Instance.new("TextButton")
+    mini.Size = UDim2.new(0, 22, 0, 22)
+    mini.Position = UDim2.new(1, -46, 0, 3)
+    mini.BackgroundTransparency = 1
+    mini.Text = "—"
+    mini.TextColor3 = THEME.TEXT
+    mini.Font = Enum.Font.GothamBold
+    mini.TextSize = 13
+    mini.Parent = hdr
+
+    local close = Instance.new("TextButton")
+    close.Size = UDim2.new(0, 22, 0, 22)
+    close.Position = UDim2.new(1, -24, 0, 3)
+    close.BackgroundTransparency = 1
+    close.Text = "✕"
+    close.TextColor3 = THEME.ROSE
+    close.Font = Enum.Font.GothamBold
+    close.TextSize = 12
+    close.Parent = hdr
+
+    local tBtn = Instance.new("TextButton")
+    tBtn.Size = UDim2.new(1, -20, 0, 36)
+    tBtn.Position = UDim2.new(0, 10, 0, 38)
+    tBtn.BackgroundColor3 = THEME.BTN_BG
+    tBtn.BorderSizePixel = 0
+    tBtn.Text = "Remove Plane & Door [OFF]"
+    tBtn.TextColor3 = THEME.TEXT
+    tBtn.Font = Enum.Font.GothamBold
+    tBtn.TextSize = 11
+    tBtn.Parent = frame
+    makeCorner(tBtn, 8)
+    local tGrad = addGrad(tBtn, 0, THEME.GREEN, THEME.CYAN)
+    tGrad.Enabled = false
+
+    local toggled, minimized = false, false
+    local storedPlane, storedDoor, planeParent
+
+    mini.Activated:Connect(function()
+        minimized = not minimized
+        tBtn.Visible = not minimized
+        frame.Size = minimized and UDim2.new(0, 212, 0, 28) or UDim2.new(0, 212, 0, 88)
+        mini.Text = minimized and "+" or "—"
+    end)
+
+    close.Activated:Connect(function() gui:Destroy() end)
+
+    tBtn.Activated:Connect(function()
+        toggled = not toggled
+        if toggled then
+            tBtn.Text = "Remove Plane & Door [ON]"
+            tBtn.BackgroundColor3 = THEME.WHITE
+            tGrad.Enabled = true
+            if misc then
+                for _, child in ipairs(misc:GetChildren()) do
+                    local plane = child:FindFirstChild("Plane.022")
+                    if plane then
+                        storedPlane = plane
+                        planeParent = child
+                        plane.Parent = nil
+                    end
+                end
+            end
+            if doorParent then
+                local incinDoor = doorParent:FindFirstChild("IncinDoor")
+                if incinDoor then
+                    storedDoor = incinDoor
+                    incinDoor.Parent = nil
+                end
+            end
+        else
+            tBtn.Text = "Remove Plane & Door [OFF]"
+            tGrad.Enabled = false
+            tBtn.BackgroundColor3 = THEME.BTN_BG
+            if storedPlane and planeParent then storedPlane.Parent = planeParent end
+            if storedDoor and doorParent then storedDoor.Parent = doorParent end
+        end
+    end)
+end
+
+local function openFollowPlayerGUI()
+    local old = UI_PARENT:FindFirstChild("SGX_FollowGlass")
+    if old then old:Destroy() end
+
+    local followEnabled, faceTarget, minimized = false, false, false
+    local targetPlr = nil
+    local followDist, followSpeed = 5, 10
+    local followConn
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "SGX_FollowGlass"
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 2147483643
+    gui.IgnoreGuiInset = true
+    gui.Parent = UI_PARENT
+
+    -- Mini Intro Banner: NANI & NITHISH
+    local introBg = Instance.new("Frame")
+    introBg.Size = UDim2.new(1, 0, 1, 0)
+    introBg.BackgroundColor3 = Color3.fromRGB(5, 8, 16)
+    introBg.BackgroundTransparency = 0.25
+    introBg.ZIndex = 100
+    introBg.Parent = gui
+
+    local introTxt = Instance.new("TextLabel")
+    introTxt.AnchorPoint = Vector2.new(0.5, 0.5)
+    introTxt.Position = UDim2.new(0.5, 0, 0.5, 0)
+    introTxt.Size = UDim2.new(1, 0, 0, 80)
+    introTxt.BackgroundTransparency = 1
+    introTxt.Text = "NANI & NITHISH"
+    introTxt.Font = Enum.Font.GothamBlack
+    introTxt.TextSize = 20
+    introTxt.TextColor3 = THEME.CYAN
+    introTxt.TextTransparency = 1
+    introTxt.ZIndex = 101
+    introTxt.Parent = introBg
+    local ig = makeStroke(introTxt, THEME.VIOLET, 0, 1)
+
+    TweenService:Create(introTxt, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0, TextSize = 42 }):Play()
+    TweenService:Create(ig, TweenInfo.new(0.6), { Thickness = 2, Transparency = 0.2 }):Play()
+    task.wait(0.9)
+    TweenService:Create(introTxt, TweenInfo.new(0.35, Enum.EasingStyle.Sine), { TextTransparency = 1, TextSize = 62 }):Play()
+    TweenService:Create(ig, TweenInfo.new(0.35), { Transparency = 1, Thickness = 0 }):Play()
+    TweenService:Create(introBg, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+    task.wait(0.35)
+    introBg:Destroy()
+
+    -- Main Glass Card
+    local main = Instance.new("Frame")
+    main.Size = UDim2.new(0, 248, 0, 344)
+    main.Position = UDim2.new(0.5, -124, 0.5, -172)
+    main.BackgroundColor3 = THEME.BG_DARK
+    main.BackgroundTransparency = 0.12
+    main.ClipsDescendants = true
+    main.Active = true
+    main.Parent = gui
+    makeCorner(main, 14)
+    addGrad(makeStroke(main, THEME.WHITE, 1.5, 0.35), 35)
+
+    local hdr = Instance.new("Frame")
+    hdr.Size = UDim2.new(1, 0, 0, 38)
+    hdr.BackgroundColor3 = THEME.BG_SIDE
+    hdr.BackgroundTransparency = 0.3
+    hdr.BorderSizePixel = 0
+    hdr.Active = true
+    hdr.Parent = main
+    makeDraggable(hdr, main)
+
+    local hTitle = Instance.new("TextLabel")
+    hTitle.Size = UDim2.new(1, -68, 1, 0)
+    hTitle.Position = UDim2.new(0, 12, 0, 0)
+    hTitle.BackgroundTransparency = 1
+    hTitle.Text = "Follow Player • NANI & NITHISH"
+    hTitle.TextColor3 = THEME.CYAN
+    hTitle.Font = Enum.Font.GothamBlack
+    hTitle.TextSize = 10
+    hTitle.TextXAlignment = Enum.TextXAlignment.Left
+    hTitle.Parent = hdr
+
+    local minBtn = Instance.new("TextButton")
+    minBtn.Size = UDim2.new(0, 26, 0, 26)
+    minBtn.Position = UDim2.new(1, -56, 0, 6)
+    minBtn.BackgroundTransparency = 1
+    minBtn.Text = "—"
+    minBtn.TextColor3 = THEME.TEXT
+    minBtn.Font = Enum.Font.GothamBold
+    minBtn.TextSize = 14
+    minBtn.Parent = hdr
+
+    local clsBtn = Instance.new("TextButton")
+    clsBtn.Size = UDim2.new(0, 26, 0, 26)
+    clsBtn.Position = UDim2.new(1, -30, 0, 6)
+    clsBtn.BackgroundTransparency = 1
+    clsBtn.Text = "✕"
+    clsBtn.TextColor3 = THEME.ROSE
+    clsBtn.Font = Enum.Font.GothamBold
+    clsBtn.TextSize = 13
+    clsBtn.Parent = hdr
+
+    local content = Instance.new("ScrollingFrame")
+    content.Size = UDim2.new(1, 0, 1, -38)
+    content.Position = UDim2.new(0, 0, 0, 38)
+    content.BackgroundTransparency = 1
+    content.BorderSizePixel = 0
+    content.ScrollBarThickness = 2
+    content.ScrollBarImageColor3 = THEME.CYAN
+    content.CanvasSize = UDim2.new(0, 0, 0, 0)
+    content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    content.Parent = main
+    local cl = Instance.new("UIListLayout", content)
+    cl.Padding = UDim.new(0, 7)
+    local cp = Instance.new("UIPadding", content)
+    cp.PaddingTop = UDim.new(0, 8); cp.PaddingBottom = UDim.new(0, 10)
+    cp.PaddingLeft = UDim.new(0, 12); cp.PaddingRight = UDim.new(0, 12)
+
+    local function sec(t)
+        local l = Instance.new("TextLabel")
+        l.Size = UDim2.new(1, 0, 0, 14)
+        l.BackgroundTransparency = 1
+        l.Text = t
+        l.TextColor3 = THEME.TEXT_DIM
+        l.Font = Enum.Font.GothamBold
+        l.TextSize = 9
+        l.TextXAlignment = Enum.TextXAlignment.Left
+        l.Parent = content
+    end
+
+    sec("TARGET")
+    local pScroll = Instance.new("ScrollingFrame")
+    pScroll.Size = UDim2.new(1, 0, 0, 96)
+    pScroll.BackgroundTransparency = 1
+    pScroll.BorderSizePixel = 0
+    pScroll.ScrollBarThickness = 2
+    pScroll.ScrollBarImageColor3 = THEME.CYAN
+    pScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    pScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    pScroll.Parent = content
+    Instance.new("UIListLayout", pScroll).Padding = UDim.new(0, 4)
+
+    local curLbl = Instance.new("TextLabel")
+    curLbl.Size = UDim2.new(1, 0, 0, 15)
+    curLbl.BackgroundTransparency = 1
+    curLbl.Text = "TARGET: NONE"
+    curLbl.TextColor3 = THEME.TEXT
+    curLbl.Font = Enum.Font.GothamBold
+    curLbl.TextSize = 10
+    curLbl.TextXAlignment = Enum.TextXAlignment.Left
+    curLbl.Parent = content
+
+    local function refresh()
+        for _, v in ipairs(pScroll:GetChildren()) do
+            if v:IsA("TextButton") then v:Destroy() end
+        end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP then
+                local b = Instance.new("TextButton")
+                b.Size = UDim2.new(1, -6, 0, 26)
+                b.BackgroundColor3 = (targetPlr == p) and THEME.VIOLET or THEME.BG_CARD
+                b.BorderSizePixel = 0
+                b.Text = "  " .. p.Name
+                b.TextColor3 = THEME.TEXT
+                b.Font = Enum.Font.GothamMedium
+                b.TextSize = 11
+                b.TextXAlignment = Enum.TextXAlignment.Left
+                b.Parent = pScroll
+                makeCorner(b, 6)
+                b.Activated:Connect(function()
+                    targetPlr = p
+                    curLbl.Text = "TARGET: " .. string.upper(p.Name)
+                    curLbl.TextColor3 = THEME.CYAN
+                    refresh()
+                end)
             end
         end
     end
+    refresh()
+    local pAddConn = Players.PlayerAdded:Connect(refresh)
+    local pRemConn = Players.PlayerRemoving:Connect(function()
+        task.defer(refresh)
+    end)
 
-    friendCache = newCache
-end
-
---====================================================
--- PROCESS ONE BATCH
---====================================================
-local function processPlayerBatch(batch)
-    for _, data in ipairs(batch) do
-        local plr = data.player
-        if not plr or plr == localPlayer then continue end
-
-        if isUserProtected(plr) then
-            resetPlayerHitbox(plr)
-            continue
-        end
-
-        local char = plr.Character
-        if not char then continue end
-        local hrp = char:FindFirstChild("HumanoidRootPart")
-        if not hrp then continue end
-
-        hrp.Size = TARGET_SIZE
-        hrp.Transparency = 1
-        hrp.CanCollide = false
-
-        processedPlayers[plr.UserId] = os.time()
-    end
-end
-
---====================================================
--- MAKE BATCHES
---====================================================
-local function createBatches(players)
-    local batches = {}
-
-    for i = 1, #players, BATCH_SIZE do
-        local batch = {}
-
-        for j = i, math.min(i + BATCH_SIZE - 1, #players) do
-            table.insert(batch, { player = players[j] })
-        end
-
-        table.insert(batches, batch)
-    end
-
-    return batches
-end
-
---====================================================
--- PROCESS QUEUE
---====================================================
-local function processAllBatches()
-    if not hitboxEnabled then return end
-    if activeBatches >= maxConcurrentBatches then return end
-
-    local playersToProcess = {}
-    for plrObj in pairs(playerBatchQueue) do
-        if plrObj and plrObj.Parent then
-            table.insert(playersToProcess, plrObj)
-        end
-    end
-
-    if #playersToProcess == 0 then return end
-
-    local batches = createBatches(playersToProcess)
-    activeBatches = #batches
-
-    for _, batch in ipairs(batches) do
-        task.spawn(function()
-            processPlayerBatch(batch)
-            task.wait(BATCH_DELAY)
-            activeBatches -= 1
+    sec("CONTROLS")
+    local function mkTog(text, cb)
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, 0, 0, 32)
+        row.BackgroundColor3 = THEME.BG_CARD
+        row.BackgroundTransparency = 0.2
+        row.Parent = content
+        makeCorner(row, 8)
+        local l = Instance.new("TextLabel")
+        l.Size = UDim2.new(0.7, 0, 1, 0)
+        l.Position = UDim2.new(0, 10, 0, 0)
+        l.BackgroundTransparency = 1
+        l.Text = text
+        l.TextColor3 = THEME.TEXT
+        l.Font = Enum.Font.GothamMedium
+        l.TextSize = 11
+        l.TextXAlignment = Enum.TextXAlignment.Left
+        l.Parent = row
+        local ind = Instance.new("Frame")
+        ind.Size = UDim2.new(0, 34, 0, 18)
+        ind.Position = UDim2.new(1, -44, 0.5, -9)
+        ind.BackgroundColor3 = THEME.TRACK_OFF
+        ind.Parent = row
+        makeCorner(ind, 9)
+        local ig2 = addGrad(ind, 0)
+        ig2.Enabled = false
+        local kn = Instance.new("Frame")
+        kn.Size = UDim2.new(0, 14, 0, 14)
+        kn.Position = UDim2.new(0, 2, 0.5, -7)
+        kn.BackgroundColor3 = THEME.WHITE
+        kn.Parent = ind
+        makeCorner(kn, 7)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, 0, 1, 0)
+        btn.BackgroundTransparency = 1
+        btn.Text = ""
+        btn.Parent = row
+        local st = false
+        btn.Activated:Connect(function()
+            st = not st
+            cb(st)
+            ig2.Enabled = st
+            ind.BackgroundColor3 = st and THEME.WHITE or THEME.TRACK_OFF
+            TweenService:Create(kn, TweenInfo.new(0.18), {
+                Position = st and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+            }):Play()
         end)
     end
+    mkTog("Enable Follow", function(s) followEnabled = s end)
+    mkTog("Face Target", function(s) faceTarget = s end)
 
-    playerBatchQueue = {}
-end
+    local dLbl = Instance.new("TextLabel")
+    dLbl.Size = UDim2.new(1, 0, 0, 14)
+    dLbl.BackgroundTransparency = 1
+    dLbl.Text = "DISTANCE: " .. followDist
+    dLbl.TextColor3 = THEME.CYAN
+    dLbl.Font = Enum.Font.GothamBold
+    dLbl.TextSize = 10
+    dLbl.TextXAlignment = Enum.TextXAlignment.Left
+    dLbl.Parent = content
 
---====================================================
--- QUEUE PLAYERS
---====================================================
-local function queuePlayers(players)
-    for _, plr in ipairs(players) do
-        if plr ~= localPlayer and not isUserProtected(plr) then
-            playerBatchQueue[plr] = true
-        else
-            resetPlayerHitbox(plr)
+    local sHit = Instance.new("Frame")
+    sHit.Size = UDim2.new(1, 0, 0, 22)
+    sHit.BackgroundTransparency = 1
+    sHit.Active = true
+    sHit.Parent = content
+    local sBg = Instance.new("Frame")
+    sBg.Size = UDim2.new(1, 0, 0, 6)
+    sBg.Position = UDim2.new(0, 0, 0.5, -3)
+    sBg.BackgroundColor3 = THEME.TRACK_OFF
+    sBg.Parent = sHit
+    makeCorner(sBg, 3)
+    local sFill = Instance.new("Frame")
+    sFill.Size = UDim2.new(followDist / 50, 0, 1, 0)
+    sFill.BackgroundColor3 = THEME.WHITE
+    sFill.Parent = sBg
+    makeCorner(sFill, 3)
+    addGrad(sFill, 0)
+    local sKnob = Instance.new("Frame")
+    sKnob.AnchorPoint = Vector2.new(0.5, 0.5)
+    sKnob.Size = UDim2.new(0, 14, 0, 14)
+    sKnob.Position = UDim2.new(followDist / 50, 0, 0.5, 0)
+    sKnob.BackgroundColor3 = THEME.WHITE
+    sKnob.Parent = sBg
+    makeCorner(sKnob, 7)
+
+    local sd, si = false, nil
+    local function updDist(x)
+        local p = math.clamp((x - sBg.AbsolutePosition.X) / math.max(1, sBg.AbsoluteSize.X), 0, 1)
+        sFill.Size = UDim2.new(p, 0, 1, 0)
+        sKnob.Position = UDim2.new(p, 0, 0.5, 0)
+        followDist = math.floor(p * 50)
+        dLbl.Text = "DISTANCE: " .. followDist
+    end
+    sHit.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            sd = true; si = inp; updDist(inp.Position.X)
         end
-    end
-end
+    end)
+    UserInputService.InputChanged:Connect(function(inp)
+        if sd and (inp == si or inp.UserInputType == Enum.UserInputType.MouseMovement) then updDist(inp.Position.X) end
+    end)
+    UserInputService.InputEnded:Connect(function(inp)
+        if sd and (inp == si or inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+            sd = false; si = nil
+        end
+    end)
 
---====================================================
--- CHARACTER EVENTS
---====================================================
-local characterAddedConnections = {}
+    minBtn.Activated:Connect(function()
+        minimized = not minimized
+        content.Visible = not minimized
+        minBtn.Text = minimized and "+" or "—"
+        TweenService:Create(main, TweenInfo.new(0.28, Enum.EasingStyle.Quart), {
+            Size = minimized and UDim2.new(0, 248, 0, 38) or UDim2.new(0, 248, 0, 344)
+        }):Play()
+    end)
 
-local function setupCharacterEvents(plr)
-    if characterAddedConnections[plr] then
-        characterAddedConnections[plr]:Disconnect()
-    end
+    clsBtn.Activated:Connect(function()
+        followEnabled = false
+        if followConn then followConn:Disconnect() end
+        if pAddConn then pAddConn:Disconnect() end
+        if pRemConn then pRemConn:Disconnect() end
+        gui:Destroy()
+    end)
 
-    characterAddedConnections[plr] = plr.CharacterAdded:Connect(function()
-        task.wait(0.3)
-
-        if hitboxEnabled then
-            if not isUserProtected(plr) then
-                queuePlayers({ plr })
-            else
-                resetPlayerHitbox(plr)
+    followConn = RunService.RenderStepped:Connect(function(dt)
+        if not gui.Parent then return end
+        if followEnabled and targetPlr and targetPlr.Character then
+            local tHRP = targetPlr.Character:FindFirstChild("HumanoidRootPart")
+            local myHRP = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if tHRP and myHRP then
+                local goal = tHRP.CFrame * CFrame.new(0, 0, followDist)
+                if faceTarget then
+                    goal = CFrame.new(myHRP.Position, tHRP.Position) * CFrame.new(0, 0, followDist)
+                end
+                myHRP.CFrame = myHRP.CFrame:Lerp(goal, math.clamp(followSpeed * dt, 0, 1))
             end
         end
     end)
 end
 
-for _, plr in ipairs(Players:GetPlayers()) do
-    if plr ~= localPlayer then
-        setupCharacterEvents(plr)
-    end
-end
+-- ============================================================
+--  PLAYER TAB
+-- ============================================================
+do
+    local wsEnabled, wsValue, wsConn = false, 16, nil
+    local infJumpConn = nil
+    local noclipOn, noclipConn = false, nil
+    local origCollision = {}
+    local playerEspOn = false
+    local autoSwing = false
 
-Players.PlayerAdded:Connect(function(plr)
-    task.wait(0.5)
-    bulkDetectFriends()
-    setupCharacterEvents(plr)
-
-    if hitboxEnabled then
-        if not isUserProtected(plr) then
-            queuePlayers({ plr })
-        else
-            resetPlayerHitbox(plr)
+    PlayerTab:CreateToggle({
+        Name = "Walk Speed Enable",
+        CurrentValue = false,
+        Callback = function(state)
+            wsEnabled = state
+            if wsConn then wsConn:Disconnect(); wsConn = nil end
+            if not state then
+                local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                if hum then hum.WalkSpeed = 16 end
+            else
+                wsConn = RunService.Heartbeat:Connect(function()
+                    local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                    if hum then hum.WalkSpeed = wsValue end
+                end)
+            end
         end
-    end
-end)
+    })
 
-Players.PlayerRemoving:Connect(function(plr)
-    friendCache[plr.UserId] = nil
-    customProtected[plr.Name] = nil
-    processedPlayers[plr.UserId] = nil
-    playerBatchQueue[plr] = nil
+    PlayerTab:CreateSlider({
+        Name = "Walk Speed",
+        Range = { 16, 200 },
+        Increment = 1,
+        CurrentValue = 16,
+        Callback = function(v)
+            wsValue = v
+            if wsEnabled then
+                if wsConn then wsConn:Disconnect() end
+                wsConn = RunService.Heartbeat:Connect(function()
+                    local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                    if hum then hum.WalkSpeed = wsValue end
+                end)
+            end
+        end
+    })
 
-    if characterAddedConnections[plr] then
-        characterAddedConnections[plr]:Disconnect()
-        characterAddedConnections[plr] = nil
-    end
-end)
+    PlayerTab:CreateToggle({
+        Name = "Infinite Jump",
+        CurrentValue = false,
+        Callback = function(val)
+            if infJumpConn then infJumpConn:Disconnect(); infJumpConn = nil end
+            if val then
+                infJumpConn = UserInputService.JumpRequest:Connect(function()
+                    local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                    if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+                end)
+            end
+        end
+    })
 
---====================================================
--- MAIN LOOPS
---====================================================
-RunService.Heartbeat:Connect(function()
-    if hitboxEnabled then
-        processAllBatches()
-    end
-end)
-
-local lastMaintenance = 0
-
-RunService.Heartbeat:Connect(function()
-    local t = os.time()
-
-    if t - lastMaintenance >= 3 then
-        lastMaintenance = t
-        bulkDetectFriends()
-
-        if hitboxEnabled then
-            local need = {}
-
-            for _, plr in ipairs(Players:GetPlayers()) do
-                if plr ~= localPlayer and not isUserProtected(plr) then
-                    local c = plr.Character
-                    if c then
-                        local hrp = c:FindFirstChild("HumanoidRootPart")
-                        if hrp and hrp.Size ~= TARGET_SIZE then
-                            table.insert(need, plr)
+    PlayerTab:CreateToggle({
+        Name = "NoClip",
+        CurrentValue = false,
+        Callback = function(val)
+            noclipOn = val
+            if noclipOn then
+                if noclipConn then noclipConn:Disconnect() end
+                noclipConn = RunService.Stepped:Connect(function()
+                    local char = LP.Character
+                    if not char then return end
+                    for _, part in ipairs(char:GetDescendants()) do
+                        if part:IsA("BasePart") and part.CanCollide == true then
+                            origCollision[part] = true
+                            part.CanCollide = false
                         end
                     end
+                end)
+            else
+                if noclipConn then noclipConn:Disconnect(); noclipConn = nil end
+                for part in pairs(origCollision) do
+                    if part and part:IsA("BasePart") then part.CanCollide = true end
                 end
-            end
-
-            if #need > 0 then
-                queuePlayers(need)
+                origCollision = {}
             end
         end
+    })
+
+    local function applySquidESP(plr)
+        if not playerEspOn or plr == LP then return end
+        local char = plr.Character
+        if not char then return end
+        if char:FindFirstChild("SquidESP") then return end
+        local hl = Instance.new("Highlight")
+        hl.Name = "SquidESP"
+        hl.FillColor = Color3.fromRGB(255, 0, 0)
+        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+        hl.FillTransparency = 0.5
+        hl.Parent = char
     end
-end)
 
-task.delay(1, function()
-    bulkDetectFriends()
-    print("Hitbox Expander Loaded Successfully (Transparency fixed to 1)")
-end)
-
---====================================================
--- UI
---====================================================
-MiscellaneousTab:CreateToggle({
-    Name = "Hitbox Expander",
-    CurrentValue = hitboxEnabled,
-    Callback = function(v)
-        hitboxEnabled = v
-        if v then
-            queuePlayers(Players:GetPlayers())
-        else
-            resetAllHitboxes()
-        end
-    end,
-})
-
-MiscellaneousTab:CreateToggle({
-    Name = "Friend Protection (Hitbox)",
-    CurrentValue = friendProtectionEnabled,
-    Callback = function(v)
-        friendProtectionEnabled = v
-        bulkDetectFriends()
-
-        if friendProtectionEnabled then
-            for _, plr in ipairs(Players:GetPlayers()) do
-                if plr ~= localPlayer then
-                    if isUserProtected(plr) then
-                        resetPlayerHitbox(plr)
-                    else
-                        playerBatchQueue[plr] = true
+    PlayerTab:CreateToggle({
+        Name = "Player ESP",
+        CurrentValue = false,
+        Callback = function(val)
+            playerEspOn = val
+            if playerEspOn then
+                for _, p in ipairs(Players:GetPlayers()) do applySquidESP(p) end
+            else
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p.Character then
+                        local hl = p.Character:FindFirstChild("SquidESP")
+                        if hl then hl:Destroy() end
                     end
                 end
             end
-        else
-            for _, plr in ipairs(Players:GetPlayers()) do
-                if plr ~= localPlayer and not customProtected[plr.Name] then
-                    playerBatchQueue[plr] = true
-                end
-            end
-        end
-    end,
-})
-
-MiscellaneousTab:CreateSlider({
-    Name = "Hitbox Size",
-    Range = {16, 500},
-    Increment = 1,
-    CurrentValue = 16,
-    Callback = function(v)
-        TARGET_SIZE = Vector3.new(v, v, v)
-        queuePlayers(Players:GetPlayers())
-    end,
-})
-
-MiscellaneousTab:CreateInput({
-    Name = "Add Username To Protect",
-    PlaceholderText = "Exact username",
-    RemoveTextAfterFocusLost = false,
-    Callback = function(username)
-        if username ~= "" then
-            customProtected[username] = true
-            print("Added protected:", username)
-
-            for _, plr in ipairs(Players:GetPlayers()) do
-                if plr.Name == username then
-                    resetPlayerHitbox(plr)
-                end
-            end
-
-            queuePlayers(Players:GetPlayers())
-        end
-    end,
-})
-
--- Variables
-local running = false
-local attackSpeed = 0.1 -- DEFAULT SPEED
-
-local player = game:GetService("Players").LocalPlayer
-
--- Toggle
-local Toggle = PlayerTab:CreateToggle({
-    Name = "Auto Swing ON/OFF",
-    CurrentValue = false,
-    Callback = function(Value)
-        running = Value
-    end,
-})
-
--- Attack Loop
-task.spawn(function()
-    while task.wait(attackSpeed) do
-        if running then
-            local char = player.Character
-            if char then
-                local tool = char:FindFirstChildOfClass("Tool")
-                if tool then
-                    tool:Activate()
-                end
-            end
-        end
-    end
-end)
-
--- Hitbox Expander
-MiscellaneousTab:CreateSection("Tp to safe place")
-
---// Services
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
-local Workspace = game:GetService("Workspace")
-local RunService = game:GetService("RunService")
-
---// Variables
-local autoTP = false
-local teleportedToSafe = false
-local lastPosition = nil
-local healthThreshold = 50
-
-local safePos = Vector3.new(0, 200, 0)
-local platformSize = Vector3.new(10, 1, 10)
-local platform = nil
-local maxHealth = 100
-
---// Slider
-local HealthSlider = MiscellaneousTab:CreateSlider({
-    Name = "Health Threshold",
-    Range = {1, maxHealth},
-    Increment = 1,
-    CurrentValue = healthThreshold,
-    Callback = function(val)
-        healthThreshold = val
-    end
-})
-
---// Toggle
-MiscellaneousTab:CreateToggle({
-    Name = "Auto Safe TP",
-    CurrentValue = false,
-    Callback = function(val)
-        autoTP = val
-
-        if autoTP == true then
-            -- New cycle each time ON
-            teleportedToSafe = false
-        else
-            -- Return back when OFF
-            local char = LocalPlayer.Character
-            if teleportedToSafe and lastPosition and char and char:FindFirstChild("HumanoidRootPart") then
-                char.HumanoidRootPart.CFrame = CFrame.new(lastPosition)
-            end
-
-            -- Remove platform
-            if platform and platform.Parent then
-                platform:Destroy()
-                platform = nil
-            end
-
-            teleportedToSafe = false
-        end
-    end
-})
-
---// MAIN LOOP
-RunService.Heartbeat:Connect(function()
-    local char = LocalPlayer.Character
-    if not char then return end
-
-    local hrp = char:FindFirstChild("HumanoidRootPart")
-    local hum = char:FindFirstChild("Humanoid")
-    if not (hrp and hum) then return end
-
-    -- Update max health for Squid Game X
-    if hum.MaxHealth ~= maxHealth then
-        maxHealth = hum.MaxHealth
-        HealthSlider:UpdateRange({1, maxHealth})
-        if healthThreshold > maxHealth then
-            healthThreshold = maxHealth
-            HealthSlider:UpdateValue(maxHealth)
-        end
-    end
-
-    if autoTP then
-
-        -- Save last safe position
-        if hum.Health > healthThreshold then
-            lastPosition = hrp.Position
-        end
-
-        -- Teleport one time only
-        if hum.Health <= healthThreshold and not teleportedToSafe then
-            teleportedToSafe = true
-
-            -- Create platform
-            platform = Instance.new("Part")
-            platform.Size = platformSize
-            platform.Anchored = true
-            platform.Position = safePos - Vector3.new(0, platformSize.Y/2 + 0.5, 0)
-            platform.BrickColor = BrickColor.new("Really black")
-            platform.Parent = Workspace
-
-            -- Teleport player
-            hrp.CFrame = CFrame.new(safePos)
-        end
-    end
-end)
-
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local player = Players.LocalPlayer
-
--- Variables
-local lastSafePosition = nil
-local createdPlatform = nil
-local height = 1000000000 -- 1 billion studs up
-local trackingEnabled = true
-
--- TRACK LAST GROUND POSITION
-RunService.Heartbeat:Connect(function()
-    if trackingEnabled then
-        local char = player.Character
-        if char and char:FindFirstChild("HumanoidRootPart") then
-            local hrp = char.HumanoidRootPart
-
-            -- Agar player ground par hai (y < 5000)
-            if hrp.Position.Y < 5000 then
-                lastSafePosition = hrp.CFrame
-            end
-        end
-    end
-end)
-
--- SPACE TP FUNCTION
-local function TeleportToSpace()
-    local char = player.Character or player.CharacterAdded:Wait()
-    local hrp = char:WaitForChild("HumanoidRootPart")
-
-    -- Tracking stop jab hum space me jaye
-    trackingEnabled = false
-
-    local targetPos = Vector3.new(0, height, 0)
-
-    -- Create platform
-    createdPlatform = Instance.new("Part")
-    createdPlatform.Anchored = true
-    createdPlatform.Size = Vector3.new(200, 5, 200)
-    createdPlatform.Position = targetPos - Vector3.new(0, 4, 0)
-    createdPlatform.BrickColor = BrickColor.new("Bright blue")
-    createdPlatform.Material = Enum.Material.Plastic
-    createdPlatform.Name = "UltraSpacePlatform"
-    createdPlatform.Parent = workspace
-
-    -- Teleport up
-    hrp.CFrame = CFrame.new(targetPos + Vector3.new(0, 3, 0))
-    hrp.Velocity = Vector3.new(0,0,0)
-end
-
--- RETURN BACK TO LAST POSITION
-local function ReturnBack()
-    local char = player.Character or player.CharacterAdded:Wait()
-    local hrp = char:WaitForChild("HumanoidRootPart")
-
-    -- Return to last saved safe position
-    if lastSafePosition then
-        hrp.CFrame = lastSafePosition + Vector3.new(0, 2, 0)
-        hrp.Velocity = Vector3.new(0,0,0)
-    end
-
-    -- Delete platform
-    if createdPlatform and createdPlatform.Parent then
-        createdPlatform:Destroy()
-    end
-
-    -- Resume ground tracking
-    createdPlatform = nil
-    trackingEnabled = true
-end
-
--- RAYFIELD TOGGLE UI
-MiscellaneousTab:CreateToggle({
-    Name = "Tp To Safe Place",
-    CurrentValue = false,
-    Callback = function(value)
-        if value then
-            TeleportToSpace()
-        else
-            ReturnBack()
-        end
-    end,
-})
-
--- ================== TELEPORT TAB ==================
--- NORMAL LOCATIONS
-local normalLocations = {
-    ["Sniper Room"] = CFrame.new(-12141.4541, -730.498535, -2957.66406, -0.180338055, -2.98282621e-09, 0.98360467, -6.66433975e-09, 1, 1.81067872e-09, -0.98360467, -6.22854168e-09, -0.180338055),
-    ["Lobby"] = CFrame.new(8037.88623, 89.01297, 3716.98755, 0.989010394, 2.00211296e-08, -0.147845939, -3.05174623e-08, 1, -6.87266564e-08, 0.147845939, 7.24832603e-08, 0.989010394),
-    ["Coffin Room"] = CFrame.new(8115.72949, 81.5116348, 3563.58252, 0.999861181, 4.8363944e-09, 0.0166631918, -4.61536453e-09, 1, -1.33030325e-08, -0.0166631918, 1.32242786e-08, 0.999861181),
-    ["Kitchen"] = CFrame.new(8196.88086, 100.611847, 3641.15967, 0.0568975545, -1.63478759e-08, -0.998380005, 8.93332341e-09, 1, -1.58652931e-08, 0.998380005, -8.01615485e-09, 0.0568975545),
-    ["Island"] = CFrame.new(-2855.55933, -785.993164, 15511.7393, -0.419365525, 3.11538741e-08, 0.907817483, -2.97939575e-08, 1, -4.80806293e-08, -0.907817483, -4.72108326e-08, -0.419365525)
-}
-
-for name, cframe in pairs(normalLocations) do
-    TeleportTab:CreateButton({ 
-        Name = "Teleport to " .. name,
-        Callback = function()
-            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-                player.Character.HumanoidRootPart.CFrame = cframe
-            end
         end
     })
-end
 
--- GAMEMODE SECTION
-TeleportTab:CreateSection("Gamemode")
+    Players.PlayerAdded:Connect(function(plr)
+        plr.CharacterAdded:Connect(function()
+            task.wait(0.6)
+            if playerEspOn then applySquidESP(plr) end
+        end)
+    end)
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then
+            plr.CharacterAdded:Connect(function()
+                task.wait(0.6)
+                if playerEspOn then applySquidESP(plr) end
+            end)
+        end
+    end
 
-local gamemodes = {
-    {Name = "Red Light Green Light", CFrame = CFrame.new(-12203.375, -790.695312, -3007.31567)},
-    {Name = "Honeycomb", CFrame = CFrame.new(48.0107231, 26.2989159, 3139.28125, 0.577934206, -3.13240811e-08, 0.816083372, 1.06247038e-08, 1, 3.08592263e-08, -0.816083372, -9.16395759e-09, 0.577934206)},
-    {Name = "PENTATHLON", CFrame = CFrame.new(-2750.47, 95.31, -4947.26)},
-    {Name = "Hide n Seek", CFrame = CFrame.new(-792.37, 8.42, 339.92)},
-    {Name = "Mingle", CFrame = CFrame.new(-821.12, 35.15, 1555.95)},
-    {Name = "Jump Rope", CFrame = CFrame.new(94.34, 119.73, -4.28)},
-    {Name = "Tug Of War", CFrame = CFrame.new(-658.71, 42.43, 2620.33)},
-    {Name = "Rock Paper Scissors", CFrame = CFrame.new(1283.39, 286.68, 588.87)},
-    {Name = "Glass Bridge", CFrame = CFrame.new(1280.43, 101.68, -1091.62)},
-    {Name = "Sky Squid Platform 1", CFrame = CFrame.new(510.28, 287.33, 76.86)},
-    {Name = "Sky Squid Platform 2", CFrame = CFrame.new(498.37, 287.29, 158.14)},
-    {Name = "Sky Squid Platform 3", CFrame = CFrame.new(495.70, 287.35, 258.99)},
-}
+    -- Bulk Kill All Players (separate state from Misc Hitbox Expander)
+    do
+        local KA_SIZE  = Vector3.new(100000000, 100000000, 100000000)
+        local KA_TRANS = 1
+        local killAll  = false
+        local kaFriend = true
+        local kaQueue  = {}
+        local kaActive = 0
+        local kaCache  = {}
 
-for _, data in ipairs(gamemodes) do
-    TeleportTab:CreateButton({
-        Name = data.Name,
-        Callback = function()
-            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-                player.Character.HumanoidRootPart.CFrame = data.CFrame
+        local function kaDetectFriends()
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LP then
+                    local ok, isF = pcall(function() return p:IsFriendsWith(LP.UserId) end)
+                    kaCache[p] = (ok and isF) and true or nil
+                end
             end
         end
-    })
-end
 
--- ================== GAMEMODE TAB ==================
--- GAMEMODE SECTION
-GamemodeTab:CreateSection("Red Light & Green Light")
+        local function kaQueuePlayers(list)
+            for _, p in ipairs(list) do
+                if p and p ~= LP and (not kaFriend or not kaCache[p]) then
+                    kaQueue[p] = true
+                end
+            end
+        end
 
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local player = Players.LocalPlayer
-
-local blocking = false
-local remote = nil
-local oldNamecall
-local hooked = false
-
-----------------------------------------------------
--- AUTO REMOTE FINDER
-----------------------------------------------------
-task.spawn(function()
-    while true do
-        if not remote then
-            local map = workspace:FindFirstChild("Map")
-            if map then
-                local rlgl = map:FindFirstChild("RedLightGreenLight")
-                if rlgl then
-                    local rems = rlgl:FindFirstChild("Remotes")
-                    if rems then
-                        local event = rems:FindFirstChild("RemoteEvent")
-                        if event then
-                            remote = event
-                            print("REMOTE FOUND:", remote)
-
-                            if blocking and not hooked then
-                                hookRemote()
+        local function kaProcess()
+            if not killAll or kaActive >= 2 then return end
+            local todo = {}
+            for p in pairs(kaQueue) do
+                if p and p.Parent then table.insert(todo, p) end
+            end
+            if #todo == 0 then return end
+            kaQueue = {}
+            local batches = {}
+            for i = 1, #todo, 10 do
+                local b = {}
+                for j = i, math.min(i + 9, #todo) do table.insert(b, todo[j]) end
+                table.insert(batches, b)
+            end
+            kaActive = #batches
+            for idx, b in ipairs(batches) do
+                task.spawn(function()
+                    for _, p in ipairs(b) do
+                        if p and p ~= LP and (not kaFriend or not kaCache[p]) and p.Character then
+                            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                            if hrp and (hrp.Size ~= KA_SIZE or hrp.Transparency ~= KA_TRANS) then
+                                hrp.Size = KA_SIZE
+                                hrp.Transparency = KA_TRANS
+                                hrp.CanCollide = false
                             end
                         end
                     end
+                    task.wait(0.1 * idx)
+                    kaActive = math.max(0, kaActive - 1)
+                end)
+            end
+        end
+
+        local kaLast = 0
+        RunService.Heartbeat:Connect(function()
+            if killAll then kaProcess() end
+            local now = os.time()
+            if now - kaLast >= 3 then
+                kaLast = now
+                kaDetectFriends()
+                if killAll then
+                    local need = {}
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        if p ~= LP and (not kaFriend or not kaCache[p]) and p.Character then
+                            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                            if hrp and (hrp.Size ~= KA_SIZE or hrp.Transparency ~= KA_TRANS) then
+                                table.insert(need, p)
+                            end
+                        end
+                    end
+                    if #need > 0 then kaQueuePlayers(need) end
                 end
             end
-        end
-        task.wait(1)
-    end
-end)
+        end)
 
-----------------------------------------------------
--- HOOK FUNCTION
-----------------------------------------------------
-function hookRemote()
-    if hooked then return end
-    hooked = true
-
-    local mt = getrawmetatable(game)
-    local old = mt.__namecall
-    oldNamecall = old
-
-    setreadonly(mt, false)
-    mt.__namecall = newcclosure(function(self, ...)
-        local method = getnamecallmethod()
-
-        if blocking 
-        and method == "FireServer" 
-        and remote 
-        and self == remote then
-            return
-        end
-
-        return old(self, ...)
-    end)
-    setreadonly(mt, true)
-
-    print("HOOK APPLIED ✔️")
-end
-
-----------------------------------------------------
--- RAYFIELD TOGGLE
-----------------------------------------------------
-GamemodeTab:CreateToggle({
-    Name = "Godmode RLGL",
-    CurrentValue = false,
-    Callback = function(Value)
-        blocking = Value
-
-        if blocking then
-            if remote then
-                hookRemote()
-            end
-        end
-    end,
-})
-
--- GAMEMODE SECTION
-GamemodeTab:CreateSection("Rebellion")
-
-local gamemode = {
-    ["TP to FRONTMAN ROOM"] = CFrame.new(7945.63, 120.43, 3618.87)
-}
-
-for name, cframe in pairs(gamemode) do
-    GamemodeTab:CreateButton({ 
-        Name = name,
-        Callback = function()
-            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-                player.Character.HumanoidRootPart.CFrame = cframe
-            end
-        end
-    })
-end
-
--- GAMEMODE SECTION
-GamemodeTab:CreateSection("Hide & Seek")
-
---====================================================
--- Variables
---====================================================
-local Players = game:GetService("Players")
-local localPlayer = Players.LocalPlayer
-local espEnabled = false
-
-
---====================================================
--- ESP Creation Function
---====================================================
-local function createESP(character, color)
-    if character:FindFirstChild("ESPHighlight") then
-        character.ESPHighlight:Destroy()
-    end
-
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "ESPHighlight"
-    highlight.FillColor = color
-    highlight.FillTransparency = 0.5
-    highlight.OutlineColor = color
-    highlight.OutlineTransparency = 0
-    highlight.Parent = character
-end
-
-
---====================================================
--- Vest Color Detection
---====================================================
-local function getVestColor(player)
-    local char = player.Character
-    if not char then
-        return Color3.new(1, 0, 0) -- Default Red
-    end
-
-    local redVest = char:FindFirstChild("Vest_red")
-    local blueVest = char:FindFirstChild("Vest_blue")
-
-    if redVest then
-        return Color3.fromRGB(255, 0, 0) -- RED
-    elseif blueVest then
-        return Color3.fromRGB(0, 0, 255) -- BLUE
-    else
-        return Color3.new(1, 1, 1) -- WHITE fallback
-    end
-end
-
-
---====================================================
--- Apply ESP for Player
---====================================================
-local function applyESP(player)
-    if player == localPlayer then return end
-
-    local function applyToChar(char)
-        if not espEnabled then return end
-        local color = getVestColor(player)
-        createESP(char, color)
-    end
-
-    if player.Character then
-        applyToChar(player.Character)
-    end
-
-    player.CharacterAdded:Connect(function(char)
-        task.wait(1)
-        applyToChar(char)
-    end)
-end
-
-
---====================================================
--- Toggle in Rayfield
---====================================================
-GamemodeTab:CreateToggle({
-    Name = "Red/Blue Esp",
-    CurrentValue = false,
-    Callback = function(Value)
-        espEnabled = Value
-
-        if not Value then
-            -- Remove old ESP
-            for _, plr in ipairs(Players:GetPlayers()) do
-                if plr.Character and plr.Character:FindFirstChild("ESPHighlight") then
-                    plr.Character.ESPHighlight:Destroy()
-                end
-            end
-            return
-        end
-
-        -- Apply ESP to all when turned ON
-        for _, plr in ipairs(Players:GetPlayers()) do
-            applyESP(plr)
-        end
-    end,
-})
-
-
---====================================================
--- Player Added
---====================================================
-Players.PlayerAdded:Connect(function(player)
-    applyESP(player)
-end)
-
--- EXIT DOORS ESP SYSTEM
-
-local Players = game:GetService("Players")
-
-_G.ExitESP_Enabled = false
-local exitConnections = {}
-local highlightedObjects = {}
-
-local function getExitDoors()
-    local map = workspace:FindFirstChild("Map")
-    if not map then return nil end
-
-    local hs = map:FindFirstChild("HideNSeek")
-    if not hs then return nil end
-
-    local elements = hs:FindFirstChild("Elements")
-    if not elements then return nil end
-
-    local exitDoors = elements:FindFirstChild("ExitDoors")
-    return exitDoors
-end
-
-local function applyExitESP()
-    local exitDoors = getExitDoors()
-    if not exitDoors then return end
-
-    for _, v in ipairs(exitDoors:GetChildren()) do
-        if (v:IsA("Model") or v:IsA("Part")) and not highlightedObjects[v] then
-            local highlight = Instance.new("Highlight")
-            highlight.Name = "CustomHighlight"
-            highlight.FillColor = Color3.fromRGB(255, 0, 0)
-            highlight.FillTransparency = 0.5
-            highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-            highlight.OutlineTransparency = 0
-            highlight.Parent = v
-
-            highlightedObjects[v] = highlight
-        end
-    end
-end
-
-local function removeExitESP()
-    for obj, highlight in pairs(highlightedObjects) do
-        if highlight then
-            pcall(function()
-                highlight:Destroy()
+        Players.PlayerAdded:Connect(function(p)
+            task.wait(0.5)
+            kaDetectFriends()
+            if killAll then kaQueuePlayers({ p }) end
+            p.CharacterAdded:Connect(function()
+                task.wait(0.3)
+                if killAll and (not kaFriend or not kaCache[p]) then kaQueuePlayers({ p }) end
             end)
-        end
-    end
-    highlightedObjects = {}
-end
+        end)
 
-_G.ToggleExitESP = function(state)
-    _G.ExitESP_Enabled = state
+        Players.PlayerRemoving:Connect(function(p)
+            kaCache[p] = nil
+            kaQueue[p] = nil
+        end)
 
-    if state then
-        applyExitESP()
-
-        exitConnections["ChildAdded"] =
-            workspace.DescendantAdded:Connect(function()
-                task.wait(0.2)
-                applyExitESP()
-            end)
-
-    else
-        removeExitESP()
-
-        for _, con in pairs(exitConnections) do
-            pcall(function() con:Disconnect() end)
-        end
-
-        exitConnections = {}
-    end
-end
-
-
-------------------------------------------------------
--- ✅ RAYFIELD TOGGLE (NEECHE)
-------------------------------------------------------
-
-GamemodeTab:CreateToggle({
-    Name = "Exit Doors ESP",
-    CurrentValue = false,
-    Callback = function(val)
-        _G.ToggleExitESP(val)
-    end,
-})
-
--- GAMEMODE SECTION
-GamemodeTab:CreateSection("Jump Rope")
-
-local gamemode = {
-    ["TP TO END"] = CFrame.new(-60.38, 144.82, -7.07)
-}
- 
-for name, cframe in pairs(gamemode) do
-    GamemodeTab:CreateButton({ 
-        Name = name,
-        Callback = function()
-            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-                player.Character.HumanoidRootPart.CFrame = cframe
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP then
+                p.CharacterAdded:Connect(function()
+                    task.wait(0.3)
+                    if killAll and (not kaFriend or not kaCache[p]) then kaQueuePlayers({ p }) end
+                end)
             end
         end
-    })
-end
 
--- GAMEMODE SECTION
-GamemodeTab:CreateSection("Glass Bridge")
+        PlayerTab:CreateToggle({
+            Name = "Kill All Players",
+            CurrentValue = false,
+            Callback = function(v)
+                killAll = v
+                if killAll then kaQueuePlayers(Players:GetPlayers()) end
+            end
+        })
 
-local Workspace = game:GetService("Workspace")
-
---====================================================
--- GLASS ESP FUNCTIONS
---====================================================
-
-local function addGlassHighlight(part, isSafe)
-    if not part or not part.Parent then return end
-
-    if part:FindFirstChild("GlassHighlight") then
-        part.GlassHighlight:Destroy()
+        PlayerTab:CreateToggle({
+            Name = "Friend Protection (Kill All)",
+            CurrentValue = true,
+            Callback = function(v)
+                kaFriend = v
+                kaDetectFriends()
+                if killAll then kaQueuePlayers(Players:GetPlayers()) end
+            end
+        })
     end
 
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "GlassHighlight"
-    highlight.Enabled = true
-
-    highlight.FillColor = isSafe and Color3.fromRGB(0,255,0) or Color3.fromRGB(255,0,0)
-    highlight.FillTransparency = 0.4
-    highlight.OutlineColor = Color3.fromRGB(255,255,255)
-    highlight.OutlineTransparency = 0
-    highlight.Adornee = part
-    highlight.Parent = part
+    PlayerTab:CreateToggle({
+        Name = "Auto Swing ON/OFF",
+        CurrentValue = false,
+        Callback = function(v) autoSwing = v end
+    })
 
     task.spawn(function()
-        while highlight and highlight.Parent do
-            highlight.FillTransparency = 0.3 + 0.2 * math.sin(tick() * 5)
-            task.wait(0.05)
+        while task.wait(0.1) do
+            if autoSwing then
+                local char = LP.Character
+                local tool = char and char:FindFirstChildOfClass("Tool")
+                if tool then pcall(function() tool:Activate() end) end
+            end
         end
     end)
-end
 
-local function scanGlasses()
-    local map = Workspace:FindFirstChild("Map")
-    local glass = map and map:FindFirstChild("Glass")
-    local glasses = glass and glass:FindFirstChild("Glasses")
+    -- Baby Pickup (Fast + Instant Back)
+    PlayerTab:CreateSection("Baby Pickup (Fast + Instant Back)")
+    local autoBaby = false
+    local lastBaby = {}
 
-    if not glasses then
-        warn("[Glass ESP] Waiting for Glass Bridge...")
-        return false
+    local function fireBabyPrompt(prompt)
+        if not prompt or not prompt:IsA("ProximityPrompt") then return end
+        local now = tick()
+        if lastBaby[prompt] and now - lastBaby[prompt] < 0.05 then return end
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local part = prompt.Parent
+        if not hrp or not part or not part:IsA("BasePart") then return end
+        local origCF = hrp.CFrame
+        pcall(function() hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 3, 0)) end)
+        pcall(function()
+            if prompt.HoldDuration > 0 then
+                fireproximityprompt(prompt, prompt.HoldDuration)
+            else
+                fireproximityprompt(prompt)
+            end
+        end)
+        pcall(function() hrp.CFrame = origCF end)
+        lastBaby[prompt] = tick()
     end
 
-    for _, obj in ipairs(glasses:GetChildren()) do
-        if obj:IsA("BasePart") then
-            addGlassHighlight(obj, obj.CanCollide)
-        end
-    end
-
-    return true
-end
-
-local function removeAllESP()
-    for _, v in ipairs(Workspace:GetDescendants()) do
-        if v:IsA("Highlight") and v.Name == "GlassHighlight" then
-            v:Destroy()
-        end
-    end
-end
-
---====================================================
--- UI TOGGLE
---====================================================
-
-local espEnabled = false
-
-GamemodeTab:CreateToggle({
-    Name = "Glass ESP",
-    CurrentValue = false,
-    Flag = "GlassESP by Aditi",
-    Callback = function(Value)
-        espEnabled = Value
-
-        if Value then
-            if not scanGlasses() then
+    PlayerTab:CreateToggle({
+        Name = "Auto Baby Pickup",
+        CurrentValue = false,
+        Callback = function(val)
+            autoBaby = val
+            if val then
                 task.spawn(function()
-                    local success = pcall(function()
-                        Workspace:WaitForChild("Map", 30)
-                        Workspace.Map:WaitForChild("Glass", 30)
-                        Workspace.Map.Glass:WaitForChild("Glasses", 30)
-                    end)
-                    if success then
-                        task.wait(2)
-                        scanGlasses()
+                    while autoBaby do
+                        for _, obj in ipairs(Workspace:GetDescendants()) do
+                            if not autoBaby then break end
+                            if obj:IsA("ProximityPrompt")
+                                and obj.Name == "PickupPrompt"
+                                and obj.Parent and obj.Parent.Parent
+                                and obj.Parent.Parent.Name == "BabyPickup" then
+                                fireBabyPrompt(obj)
+                            end
+                        end
+                        task.wait(0.05)
                     end
                 end)
             end
-        else
-            removeAllESP()
         end
-    end,
-})
-
-print("[Glass ESP] Loaded inside Rayfield UI successfully!")
-
--- Hitbox Expander
-GamemodeTab:CreateSection("Sky Squid")
-
-local GODMODE = false
-local lastSafePos = nil
-
----------------------------------------------------------------------
-
--- Track last safe ground position
-task.spawn(function()
-    while true do
-        if GODMODE then
-            local p = game.Players.LocalPlayer
-            local char = p.Character
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-
-            if root then
-                -- Agar platform ya part par ho
-                local ray = Ray.new(root.Position, Vector3.new(0, -6, 0))
-                local hit = workspace:FindPartOnRay(ray, char)
-
-                if hit and hit.CanCollide and not hit.Name:lower():find("kill") then
-                    lastSafePos = root.Position
-                end
-            end
-        end
-        task.wait(0.2)
-    end
-end)
-
----------------------------------------------------------------------
-
-function FullProtectionLoop()
-    task.spawn(function()
-        while true do
-            if GODMODE then
-                local player = game.Players.LocalPlayer
-                local char = player.Character
-                if char then
-
-                    -- ❌ FALL DAMAGE REMOVE
-                    pcall(function()
-                        if char:FindFirstChild("FallDamage") then
-                            char.FallDamage:Destroy()
-                        end
-                    end)
-
-                    -- ❌ RAGDOLL DISABLE
-                    pcall(function()
-                        for _, v in pairs(char:GetDescendants()) do
-                            if v:IsA("HingeConstraint") or v:IsA("BallSocketConstraint") then
-                                v.Enabled = false
-                            end
-                        end
-                    end)
-
-                    -- ❌ KILL ZONES IGNORE
-                    pcall(function()
-                        for _, v in pairs(workspace:GetDescendants()) do
-                            if v:IsA("TouchTransmitter") and v.Parent.Name:lower():find("kill") then
-                                v.Parent.CanTouch = false
-                            end
-                        end
-                    end)
-
-                    -- ❌ PUSH FORCE REMOVE
-                    pcall(function()
-                        if char:FindFirstChild("HumanoidRootPart") then
-                            char.HumanoidRootPart.CustomPhysicalProperties =
-                                PhysicalProperties.new(0, 0, 0, 0, 0)
-                        end
-                    end)
-
-                    -------------------------------------------------
-                    -- 🟢 AUTO RETURN IF FALLING
-                    local root = char:FindFirstChild("HumanoidRootPart")
-                    if root and lastSafePos then
-                        if root.Position.Y < lastSafePos.Y - 15 then
-                            -- गिरते ही वापस safe spot पर
-                            root.CFrame = CFrame.new(lastSafePos + Vector3.new(0, 2, 0))
-                        end
-                    end
-                    -------------------------------------------------
-
-                end
-            end
-
-            task.wait(0.15)
-        end
-    end)
+    })
 end
 
-FullProtectionLoop()
+-- ============================================================
+--  GUARD TAB
+-- ============================================================
+do
+    local autoHit = false
+    local autoClean = false
+    local cleanTPBack = true
+    local lastCleanFired = {}
 
----------------------------------------------------------------------
+    GuardTab:CreateToggle({
+        Name = "Friend Protection",
+        CurrentValue = true,
+        Callback = function(v)
+            guardFriendProtection = v
+            Notify("Friend Protection", v and "ON (Friends Safe)" or "OFF (No Protection)", 3)
+        end
+    })
 
-GamemodeTab:CreateToggle({
-    Name = "Anti Fall",
-    CurrentValue = false,
-    Callback = function(v)
-        GODMODE = v
-    end,
-})
+    GuardTab:CreateToggle({
+        Name = "Auto Kill (Universal - Any Gun)",
+        CurrentValue = false,
+        Callback = function(v)
+            autoHit = v
+            if v then
+                task.spawn(function()
+                    local weaponHit, weaponFired, onGunUsed
+                    pcall(function()
+                        weaponHit   = ReplicatedStorage:WaitForChild("Local", 10):WaitForChild("GunSystem", 10):WaitForChild("Network", 10):WaitForChild("WeaponHit", 10)
+                        weaponFired = ReplicatedStorage.Local.GunSystem.Network:WaitForChild("WeaponFired", 10)
+                        onGunUsed   = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("onGunUsed", 10)
+                    end)
+                    if not weaponHit or not weaponFired then
+                        Notify("Auto Kill", "Gun remotes not found in this game.", 4)
+                        return
+                    end
+                    while autoHit do
+                        task.wait(0.15)
+                        if not autoHit then break end
+                        local char = LP.Character
+                        local myHRP = char and char:FindFirstChild("HumanoidRootPart")
+                        if not myHRP then continue end
+                        local gun = char:FindFirstChildWhichIsA("Tool") or (LP.Backpack and LP.Backpack:FindFirstChildWhichIsA("Tool"))
+                        if not gun then continue end
+                        if onGunUsed then pcall(function() onGunUsed:FireServer() end) end
 
--- ================== GUARD TAB ==================
-local autoHit = false
-
--- FRIEND PROTECTION TOGGLE
-GuardTab:CreateToggle({
-    Name = "Friend Protection",
-    CurrentValue = true,
-    Callback = function(Value)
-        friendProtection = Value
-        local status = friendProtection and "ON (Friends Safe)" or "OFF (No Protection)"
-        pcall(function()
-            game.StarterGui:SetCore("SendNotification", {
-                Title = "Friend Protection",
-                Text = status,
-                Duration = 3
-            })
-        end)
-    end
-})
-
--- AUTO KILL (DAN-X UNIVERSAL AUTO-HIT v3.0)
-GuardTab:CreateToggle({ 
-    Name = "Auto Kill (Universal - Any Gun)", 
-    CurrentValue = false,
-    Callback = function(Value)
-        autoHit = Value
-        if autoHit then
-            task.spawn(function()
-                local weaponHit = ReplicatedStorage:WaitForChild("Local"):WaitForChild("GunSystem"):WaitForChild("Network"):WaitForChild("WeaponHit")
-                local weaponFired = ReplicatedStorage:WaitForChild("Local"):WaitForChild("GunSystem"):WaitForChild("Network"):WaitForChild("WeaponFired")
-                local onGunUsed = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("onGunUsed")
-
-                while autoHit do
-                    task.wait(0.15)
-                    if not autoHit then break end
-
-                    local char = player.Character
-                    if not char or not char:FindFirstChild("HumanoidRootPart") then continue end
-
-                    -- AUTO DETECT ANY GUN (Backpack or Equipped)
-                    local currentGun = char:FindFirstChildWhichIsA("Tool") or player.Backpack:FindFirstChildWhichIsA("Tool")
-                    if not currentGun then continue end
-
-                    -- onGunUsed fire (some guns need this)
-                    pcall(function() onGunUsed:FireServer() end)
-
-                    for _, targetPlayer in pairs(Players:GetPlayers()) do
-                        if targetPlayer == player or not targetPlayer.Character then continue end
-                        if friendProtection and player:IsFriendsWith(targetPlayer.UserId) then continue end
-                        local targetChar = targetPlayer.Character
-                        local humanoid = targetChar:FindFirstChild("Humanoid")
-                        local hrp = targetChar:FindFirstChild("HumanoidRootPart")
-                        if not humanoid or not hrp then continue end
-
-                        local part = targetChar:FindFirstChild("Head") or targetChar:FindFirstChild("HumanoidRootPart")
-                        local distance = (char.HumanoidRootPart.Position - part.Position).Magnitude
-
-                        -- UNIVERSAL ARGS (Works for ALL guns)
-                        local hitArgs = {
-                            currentGun,
-                            {
-                                p = part.Position,
-                                pid = 1,
-                                part = part,
-                                d = distance,
-                                maxDist = distance + 100,
-                                h = humanoid,
-                                m = Enum.Material.Plastic,
-                                n = (part.Position - char.HumanoidRootPart.Position).Unit,
-                                t = tick(),
-                                sid = math.random(10, 999)
+                        for _, tPlr in ipairs(Players:GetPlayers()) do
+                            if tPlr == LP or not tPlr.Character then continue end
+                            if guardFriendProtection then
+                                local ok, isF = pcall(function() return LP:IsFriendsWith(tPlr.UserId) end)
+                                if ok and isF then continue end
+                            end
+                            local tc = tPlr.Character
+                            local hum = tc:FindFirstChildOfClass("Humanoid")
+                            local tHRP = tc:FindFirstChild("HumanoidRootPart")
+                            if not hum or not tHRP then continue end
+                            local part = tc:FindFirstChild("Head") or tHRP
+                            local dist = (myHRP.Position - part.Position).Magnitude
+                            local dir  = (part.Position - myHRP.Position).Unit
+                            local args = {
+                                gun,
+                                {
+                                    p = part.Position, pid = 1, part = part,
+                                    d = dist, maxDist = dist + 100, h = hum,
+                                    m = Enum.Material.Plastic, n = dir,
+                                    t = tick(), sid = math.random(10, 999)
+                                }
                             }
-                        }
+                            pcall(function() weaponFired:FireServer(gun, { myHRP.Position, dir }) end)
+                            pcall(function() weaponHit:FireServer(table.unpack(args)) end)
+                        end
+                    end
+                end)
+            end
+        end
+    })
 
-                        -- Fire both remotes (some guns use one, some use both)
-                        pcall(function() weaponFired:FireServer(currentGun, {char.HumanoidRootPart.Position, (part.Position - char.HumanoidRootPart.Position).Unit}) end)
-                        pcall(function() weaponHit:FireServer(unpack(hitArgs)) end)
+    -- Single clean Heartbeat connection for Auto Clean (prevents leaks)
+    local function safeFireCleanPrompt(prompt)
+        if not prompt or not prompt:IsA("ProximityPrompt") then return end
+        local now = tick()
+        if lastCleanFired[prompt] and now - lastCleanFired[prompt] < 0.01 then return end
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp or not prompt.Parent or not prompt.Parent:IsA("BasePart") then return end
+
+        local origPos = hrp.CFrame
+        local origDist, origEn, origLOS, origHold = prompt.MaxActivationDistance, prompt.Enabled, prompt.RequiresLineOfSight, prompt.HoldDuration
+
+        pcall(function()
+            prompt.MaxActivationDistance = 9999
+            prompt.Enabled = true
+            prompt.RequiresLineOfSight = false
+            prompt.HoldDuration = 0.05
+            hrp.CFrame = CFrame.new(prompt.Parent.Position + Vector3.new(0, 5, 0))
+            fireproximityprompt(prompt, 0.05)
+        end)
+
+        task.wait(0.01)
+        if cleanTPBack then pcall(function() hrp.CFrame = origPos end) end
+        task.wait(0.005)
+
+        pcall(function()
+            prompt.MaxActivationDistance = origDist
+            prompt.Enabled = origEn
+            prompt.RequiresLineOfSight = origLOS
+            prompt.HoldDuration = origHold
+        end)
+        lastCleanFired[prompt] = tick()
+    end
+
+    RunService.Heartbeat:Connect(function()
+        if not autoClean then return end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LP then
+                local model = Workspace:FindFirstChild(plr.Name)
+                if model then
+                    for _, pn in ipairs({ "HumanoidRootPart", "Head", "UpperTorso", "Torso" }) do
+                        local pt = model:FindFirstChild(pn)
+                        if pt then
+                            for _, ch in ipairs(pt:GetChildren()) do
+                                if ch:IsA("ProximityPrompt") and (ch.Name == "Clean" or ch.ActionText == "Clean Up") then
+                                    task.spawn(safeFireCleanPrompt, ch)
+                                end
+                            end
+                        end
                     end
                 end
-            end)
+            end
         end
-    end
-})
+    end)
 
--- AUTO CLEAN (100x/sec SPAM + TELEPORT BACK TOGGLE)
-local autoClean = false
-local cleanTeleportBack = true
-local lastFired = {}
-GuardTab:CreateToggle({ Name = "Auto Clean (100x/sec)", CurrentValue = false,
-    Callback = function(Value)
-        autoClean = Value
-        if autoClean then
-            task.spawn(function()
-                local DISTANCE_OVERRIDE = 9999
-                local PROMPT_COOLDOWN = 0.01
-                local TELEPORT_OFFSET = Vector3.new(0, 5, 0)
-                local HOLD_DURATION = 0.05
+    GuardTab:CreateToggle({
+        Name = "Auto Clean (100x/sec)",
+        CurrentValue = false,
+        Callback = function(v) autoClean = v end
+    })
 
-                local function safeFirePrompt(prompt)
-                    if not prompt or not prompt:IsA("ProximityPrompt") then return false end
-                    local now = tick()
-                    if lastFired[prompt] and now - lastFired[prompt] < PROMPT_COOLDOWN then return false end
+    GuardTab:CreateToggle({
+        Name = "Teleport Back After Clean",
+        CurrentValue = true,
+        Callback = function(v) cleanTPBack = v end
+    })
 
-                    local char = player.Character
-                    if not char or not char:FindFirstChild("HumanoidRootPart") then return false end
-                    local hrp = char.HumanoidRootPart
-                    local origPos = hrp.CFrame
+    -- Kitchen Section
+    GuardTab:CreateSection("Kitchen")
+    local origDurations, promptConn, interactRange = {}, nil, 15
+    local autoInteractLoop
 
-                    local origDist = pcall(function() return prompt.MaxActivationDistance end) and prompt.MaxActivationDistance or 10
-                    local origEnabled = prompt.Enabled
-                    local origLOS = prompt.RequiresLineOfSight
-                    local origHold = prompt.HoldDuration
-
-                    pcall(function()
-                        prompt.MaxActivationDistance = DISTANCE_OVERRIDE
-                        prompt.Enabled = true
-                        prompt.RequiresLineOfSight = false
-                        prompt.HoldDuration = HOLD_DURATION
-                    end)
-
-                    local targetPos = prompt.Parent.Position + TELEPORT_OFFSET
-                    pcall(function() hrp.CFrame = CFrame.new(targetPos) end)
-
-                    local fired = pcall(function() fireproximityprompt(prompt, HOLD_DURATION) end)
-
-                    task.wait(0.01)
-                    if cleanTeleportBack then pcall(function() hrp.CFrame = origPos end) end
-                    task.wait(0.005)
-
-                    pcall(function()
-                        prompt.MaxActivationDistance = origDist
-                        prompt.Enabled = origEnabled
-                        prompt.RequiresLineOfSight = origLOS
-                        prompt.HoldDuration = origHold
-                    end)
-
-                    lastFired[prompt] = tick()
-                    return fired
+    GuardTab:CreateToggle({
+        Name = "Instant Interact (Tap, No Hold)",
+        CurrentValue = false,
+        Callback = function(val)
+            if val then
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if obj:IsA("ProximityPrompt") then
+                        origDurations[obj] = obj.HoldDuration
+                        obj.HoldDuration = 0
+                    end
                 end
+                if promptConn then promptConn:Disconnect() end
+                promptConn = Workspace.DescendantAdded:Connect(function(obj)
+                    if obj:IsA("ProximityPrompt") then
+                        origDurations[obj] = obj.HoldDuration
+                        obj.HoldDuration = 0
+                    end
+                end)
+            else
+                for pr, dur in pairs(origDurations) do
+                    if pr and pr.Parent then pr.HoldDuration = dur end
+                end
+                origDurations = {}
+                if promptConn then promptConn:Disconnect(); promptConn = nil end
+            end
+        end
+    })
 
-                RunService.Heartbeat:Connect(function()
-                    if not autoClean then return end
-                    for _, plr in pairs(Players:GetPlayers()) do
-                        if plr ~= player then
-                            local model = workspace:FindFirstChild(plr.Name)
-                            if model then
-                                local parts = {model:FindFirstChild("HumanoidRootPart"), model:FindFirstChild("Head"), model:FindFirstChild("UpperTorso"), model:FindFirstChild("Torso")}
-                                for _, part in pairs(parts) do
-                                    if part then
-                                        for _, child in pairs(part:GetChildren()) do
-                                            if child:IsA("ProximityPrompt") and (child.Name == "Clean" or (child.ActionText and child.ActionText == "Clean Up")) then
-                                                safeFirePrompt(child)
-                                            end
-                                        end
+    GuardTab:CreateSlider({
+        Name = "Interact Range",
+        Range = { 10, 100 },
+        Increment = 1,
+        Suffix = " studs",
+        CurrentValue = 15,
+        Callback = function(v) interactRange = v end
+    })
+
+    GuardTab:CreateToggle({
+        Name = "Auto Interact (auto complete prompts)",
+        CurrentValue = false,
+        Callback = function(val)
+            _G.AutoInteract = val
+            if autoInteractLoop then task.cancel(autoInteractLoop); autoInteractLoop = nil end
+            if val then
+                autoInteractLoop = task.spawn(function()
+                    while _G.AutoInteract do
+                        local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                        if hrp then
+                            for _, pr in ipairs(Workspace:GetDescendants()) do
+                                if pr:IsA("ProximityPrompt") and pr.Enabled and pr.Parent and pr.Parent:IsA("BasePart") then
+                                    if (hrp.Position - pr.Parent.Position).Magnitude <= interactRange then
+                                        pcall(function() fireproximityprompt(pr) end)
                                     end
                                 end
                             end
                         end
+                        task.wait(0.08)
                     end
                 end)
+            end
+        end
+    })
+
+    -- Coffin Room Section
+    GuardTab:CreateSection("Coffin Room")
+    local autoPickup, autoBurn, autoCoffinTP = false, false, false
+    local coffinCF = CFrame.new(8115.72949, 81.5116348, 3563.58252)
+
+    GuardTab:CreateToggle({
+        Name = "Auto Pickup Body",
+        CurrentValue = false,
+        Callback = function(val)
+            autoPickup = val
+            if val then
+                task.spawn(function()
+                    while autoPickup do
+                        task.wait(0.3)
+                        pcall(function()
+                            local pc = Workspace.Data.IncinerationRoom:FindFirstChild("PickupCoffins")
+                            if pc then
+                                for _, v in ipairs(pc:GetChildren()) do
+                                    local m = v:FindFirstChild("Main")
+                                    local p = m and m:FindFirstChild("Pickup")
+                                    if p then fireproximityprompt(p) end
+                                end
+                            end
+                        end)
+                    end
+                end)
+            end
+        end
+    })
+
+    GuardTab:CreateToggle({
+        Name = "Auto Burn",
+        CurrentValue = false,
+        Callback = function(val)
+            autoBurn = val
+            if val then
+                task.spawn(function()
+                    while autoBurn do
+                        task.wait(0.3)
+                        pcall(function()
+                            local b = Workspace.Data.IncinerationRoom:FindFirstChild("Burn")
+                            local bp = b and b:FindFirstChild("Burn")
+                            if bp then fireproximityprompt(bp) end
+                        end)
+                    end
+                end)
+            end
+        end
+    })
+
+    GuardTab:CreateButton({
+        Name = "Auto Walk",
+        Callback = function()
+            openAutoWalkGUI()
+            Notify("Auto Walk", "Glass AutoWalk GUI opened!", 3)
+        end
+    })
+
+    GuardTab:CreateToggle({
+        Name = "Enable Auto Teleport",
+        CurrentValue = false,
+        Callback = function(v) autoCoffinTP = v end
+    })
+
+    RunService.Heartbeat:Connect(function()
+        if not autoCoffinTP then return end
+        local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if root and (root.Position - coffinCF.Position).Magnitude > 65 then
+            root.CFrame = coffinCF * CFrame.new(0, 3, 0)
+        end
+    end)
+
+    -- Cutscene Remover
+    GuardTab:CreateToggle({
+        Name = "Cutscene Remover",
+        CurrentValue = false,
+        Callback = function(v)
+            HookState.cutsceneEnabled = v
+            if v then
+                ensureMetaHook()
+                pcall(function()
+                    local ps = LP:FindFirstChild("PlayerScripts")
+                    local client = ps and ps:FindFirstChild("Client")
+                    local handler = client and client:FindFirstChild("GameHandler")
+                    local mode = handler and handler:FindFirstChild("GameModeSystem")
+                    if mode and mode:IsA("LocalScript") then mode.Disabled = true end
+                end)
+            end
+        end
+    })
+
+    local function hookDeathRespawn(char)
+        local hum = char:WaitForChild("Humanoid", 5)
+        if hum then
+            hum.Died:Connect(function()
+                if HookState.cutsceneEnabled then
+                    pcall(function() LP:LoadCharacter() end)
+                end
             end)
         end
     end
-})
+    if LP.Character then task.spawn(hookDeathRespawn, LP.Character) end
+    LP.CharacterAdded:Connect(hookDeathRespawn)
 
-GuardTab:CreateToggle({ Name = "Teleport Back After Clean", CurrentValue = true,
-    Callback = function(Value) cleanTeleportBack = Value end
-})
-
--- GAMEMODE SECTION
-GuardTab:CreateSection("Kitchen")
-
-local Player = game:GetService("Players").LocalPlayer
-local Character = Player.Character or Player.CharacterAdded:Wait()
-local HRP = Character:WaitForChild("HumanoidRootPart")
-local Tab -- Assume Tab is already created in your main UI
-
-local originalDurations = {}
-local promptAddedConn = nil
-local Range = 15 -- default for slider
-
--- Refresh HRP on respawn
-Player.CharacterAdded:Connect(function(char)
-    Character = char
-    HRP = char:WaitForChild("HumanoidRootPart")
-end)
-
--- INSTANT INTERACT
-local function enableInstantInteract()
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("ProximityPrompt") then
-            originalDurations[obj] = obj.HoldDuration
-            obj.HoldDuration = 0
-        end
-    end
-    promptAddedConn = workspace.DescendantAdded:Connect(function(obj)
-        if obj:IsA("ProximityPrompt") then
-            originalDurations[obj] = obj.HoldDuration
-            obj.HoldDuration = 0
-        end
-    end)
-end
-
-local function disableInstantInteract()
-    for prompt, dur in pairs(originalDurations) do
-        if prompt and prompt.Parent then
-            prompt.HoldDuration = dur
-        end
-    end
-    originalDurations = {}
-    if promptAddedConn then
-        pcall(function() promptAddedConn:Disconnect() end)
-        promptAddedConn = nil
-    end
-end
-
-GuardTab:CreateToggle({
-    Name = "Instant Interact (Tap, No Hold)",
-    CurrentValue = false,
-    Callback = function(val)
-        if val then enableInstantInteract() else disableInstantInteract() end
-    end,
-})
-
--- RANGE SLIDER
-GuardTab:CreateSlider({
-    Name = "Interact Range",
-    Range = {10, 100},
-    Increment = 1,
-    Suffix = " studs",
-    CurrentValue = 15,
-    Callback = function(val)
-        Range = val
-    end,
-})
-
--- AUTO INTERACT
-_G.AutoInteract = false
-local autoLoop
-GuardTab:CreateToggle({
-    Name = "Auto Interact (auto complete prompts)",
-    CurrentValue = false,
-    Callback = function(val)
-        _G.AutoInteract = val
-        if val then
-            autoLoop = task.spawn(function()
-                while _G.AutoInteract do
-                    for _, prompt in ipairs(workspace:GetDescendants()) do
-                        if prompt:IsA("ProximityPrompt") and prompt.Enabled then
-                            if HRP and prompt.Parent and prompt.Parent:IsA("BasePart") then
-                                local dist = (HRP.Position - prompt.Parent.Position).Magnitude
-                                if dist <= Range then
-                                    pcall(function()
-                                        fireproximityprompt(prompt)
-                                    end)
+    task.spawn(function()
+        while task.wait(0.5) do
+            if HookState.cutsceneEnabled then
+                pcall(function()
+                    local pg = LP:FindFirstChild("PlayerGui")
+                    if pg then
+                        for _, g in ipairs(pg:GetChildren()) do
+                            local n = g.Name:lower()
+                            if g:IsA("ScreenGui") and (
+                                n:find("death") or n:find("cutscene") or n:find("black")
+                                or n:find("fade") or n:find("end") or n:find("tele")
+                            ) then
+                                g:Destroy()
+                            end
+                        end
+                    end
+                    local ps = LP:FindFirstChild("PlayerScripts")
+                    if ps then
+                        for _, s in ipairs(ps:GetDescendants()) do
+                            if s:IsA("LocalScript") and not s.Disabled then
+                                local ln = s.Name:lower()
+                                if ln:find("cutscene") or ln:find("gamemode") or ln:find("handler") or ln:find("system") then
+                                    s.Disabled = true
                                 end
                             end
                         end
                     end
-                    task.wait(0.08)
-                end
-            end)
-        else
-            if autoLoop then
-                task.cancel(autoLoop)
-            end
-        end
-    end,
-})
-
--- GAMEMODE SECTION
-GuardTab:CreateSection("Coffin Room")
-
--- Auto Pickup & Burn
-local autoPickup = false
-GuardTab:CreateToggle({ Name = "Auto Pickup Body", CurrentValue = false,
-    Callback = function(Value)
-        autoPickup = Value
-        if autoPickup then
-            task.spawn(function()
-                while autoPickup do
-                    task.wait(0.3)
-                    if workspace.Data.IncinerationRoom:FindFirstChild("PickupCoffins") then
-                        for _, v in pairs(workspace.Data.IncinerationRoom.PickupCoffins:GetChildren()) do
-                            if v:FindFirstChild("Main") and v.Main:FindFirstChild("Pickup") then
-                                fireproximityprompt(v.Main.Pickup)
-                            end
-                        end
-                    end
-                end
-            end)
-        end
-    end
-})
-
-local autoBurn = false
-GuardTab:CreateToggle({ Name = "Auto Burn", CurrentValue = false,
-    Callback = function(Value)
-        autoBurn = Value
-        if autoBurn then
-            task.spawn(function()
-                while autoBurn do
-                    task.wait(0.3)
-                    if workspace.Data.IncinerationRoom:FindFirstChild("Burn") and workspace.Data.IncinerationRoom.Burn:FindFirstChild("Burn") then
-                        fireproximityprompt(workspace.Data.IncinerationRoom.Burn.Burn)
-                    end
-                end
-            end)
-        end
-    end
-})
-
-GuardTab:CreateButton({
-    Name = "Auto Walk",
-    Callback = function()
-        Rayfield:Notify({
-            Title = "Loading",
-            Content = "Script GUI load ho raha hai...",
-            Duration = 4
-        })
-
-        local success, err = pcall(function()
-            do --[==[ INLINED sub/mod1.lua ]==]
--- 🟢 Compact Auto Walk GUI (Small Size Version)
-
-local player = game.Players.LocalPlayer
-local character = player.Character or player.CharacterAdded:Wait()
-local humanoid = character:WaitForChild("Humanoid")
-
--- Waypoints
-local waypoints = {
-    Vector3.new(8126.35, 88.50, 3617.58),
-    Vector3.new(8118.12, 81.51, 3575.48),
-    Vector3.new(8116.68, 81.51, 3555.21)
-}
-
--- GUI
-local gui = Instance.new("ScreenGui")
-gui.Name = "AutoWalkGUI"
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
-
--- Small Frame
-local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 160, 0, 80)
-frame.Position = UDim2.new(0.05, 0, 0.7, 0)
-frame.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-frame.BorderSizePixel = 0
-frame.Parent = gui
-frame.Active = true
-frame.Draggable = true
-
--- Title
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -40, 0, 22)
-title.Position = UDim2.new(0, 0, 0, 0)
-title.BackgroundTransparency = 1
-title.Text = "AutoWalk"
-title.TextColor3 = Color3.new(1,1,1)
-title.Font = Enum.Font.SourceSansBold
-title.TextSize = 16
-title.Parent = frame
-
--- Close Button
-local close = Instance.new("TextButton")
-close.Size = UDim2.new(0, 22, 0, 22)
-close.Position = UDim2.new(1, -22, 0, 0)
-close.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
-close.Text = "X"
-close.TextColor3 = Color3.new(1,1,1)
-close.Font = Enum.Font.SourceSansBold
-close.TextSize = 16
-close.Parent = frame
-close.MouseButton1Click:Connect(function()
-    gui:Destroy()
-end)
-
--- Minimize Button
-local mini = Instance.new("TextButton")
-mini.Size = UDim2.new(0, 22, 0, 22)
-mini.Position = UDim2.new(1, -44, 0, 0)
-mini.BackgroundColor3 = Color3.fromRGB(255, 170, 0)
-mini.Text = "-"
-mini.TextColor3 = Color3.new(1,1,1)
-mini.Font = Enum.Font.SourceSansBold
-mini.TextSize = 20
-mini.Parent = frame
-
-local minimized = false
-
-mini.MouseButton1Click:Connect(function()
-    minimized = not minimized
-    for _, v in pairs(frame:GetChildren()) do
-        if v ~= title and v ~= close and v ~= mini then
-            v.Visible = not minimized
-        end
-    end
-    if minimized then
-        frame.Size = UDim2.new(0, 160, 0, 22)
-    else
-        frame.Size = UDim2.new(0, 160, 0, 80)
-    end
-end)
-
--- Toggle Button (small)
-local toggle = Instance.new("TextButton")
-toggle.Size = UDim2.new(0, 140, 0, 40)
-toggle.Position = UDim2.new(0, 10, 0, 30)
-toggle.BackgroundColor3 = Color3.fromRGB(0, 90, 255)
-toggle.TextColor3 = Color3.new(1,1,1)
-toggle.Text = "OFF"
-toggle.Font = Enum.Font.SourceSansBold
-toggle.TextSize = 18
-toggle.Parent = frame
-
-local walking = false
-
--- Move Function
-local function moveTo(pos)
-    if humanoid and humanoid.Health > 0 then
-        humanoid:MoveTo(pos)
-        humanoid.MoveToFinished:Wait()
-        task.wait(0.5)
-    end
-end
-
--- Main Loop
-task.spawn(function()
-    while true do
-        if walking then
-            for _, point in ipairs(waypoints) do
-                if not walking then break end
-                moveTo(point)
-            end
-        end
-        task.wait(0.1)
-    end
-end)
-
--- Toggle Logic
-toggle.MouseButton1Click:Connect(function()
-    walking = not walking
-    if walking then
-        toggle.Text = "ON"
-        toggle.BackgroundColor3 = Color3.fromRGB(0, 220, 80)
-    else
-        toggle.Text = "OFF"
-        toggle.BackgroundColor3 = Color3.fromRGB(0, 90, 255)
-        humanoid:MoveTo(character.PrimaryPart.Position)
-    end
-end)
-
-print("🟢 Compact Auto Walk Loaded!")
-end
-        end)
-
-        if success then
-            Rayfield:Notify({
-                Title = "Success",
-                Content = "GUI Successfully Loaded!",
-                Duration = 4
-            })
-        else
-            Rayfield:Notify({
-                Title = "Error",
-                Content = tostring(err),
-                Duration = 6
-            })
-        end
-    end
-})
-
--- Coffin Room Location
-local coffin = CFrame.new(8115.72949, 81.5116348, 3563.58252)
-
-local auto = false
-local dist = 65
-
--- Toggle
-GuardTab:CreateToggle({
-    Name = "Enable Auto Teleport",
-    CurrentValue = false,
-    Callback = function(v)
-        auto = v
-    end,
-})
-
--- Main Loop
-local plr = game.Players.LocalPlayer
-local rs = game:GetService("RunService")
-
-rs.Heartbeat:Connect(function()
-    if not auto then return end
-    if not plr.Character then return end
-
-    local root = plr.Character:FindFirstChild("HumanoidRootPart")
-    if not root then return end
-
-    local d = (root.Position - coffin.Position).Magnitude
-    if d > dist then
-        root.CFrame = coffin * CFrame.new(0, 3, 0) -- Correct teleport
-    end
-end)
-
---== ULTIMATE Executor Script + Rayfield (SINGLE TOGGLE) ==--
--- Mobile Friendly | All features merged | One toggle only
-
-GuardTab:CreateToggle({
-    Name = "Cutseen Remover",
-    CurrentValue = false,
-    Callback = function(v)
-        scriptEnabled = v
-        warn("🟢 SCRIPT ENABLED:", v)
-    end
-})
-
--------------------------------------------------
--- SERVICES
--------------------------------------------------
-local Players = game:GetService("Players")
-local player = Players.LocalPlayer
-local playerGui = player.PlayerGui
-local playerScripts = player.PlayerScripts
-
--------------------------------------------------
--- PART 1: SINGLE METAMETHOD HOOK (ALL BLOCKS)
--------------------------------------------------
-local mt = getrawmetatable(game)
-local oldNamecall = mt.__namecall
-local oldIndex = mt.__index
-
-setreadonly(mt, false)
-
--- FireServer / Play / Toggle / Cutscene block
-mt.__namecall = newcclosure(function(self, ...)
-    if not scriptEnabled then
-        return oldNamecall(self, ...)
-    end
-
-    local method = getnamecallmethod()
-    local name = self.Name
-    local path = tostring(self):lower()
-
-    -- 🚫 TELEPORT FireServer BLOCK
-    if method == "FireServer"
-        and name == "RequestTeleportAsync"
-        and self.Parent
-        and self.Parent.Name == "Remotes" then
-        warn("🚫 Teleport FireServer BLOCKED")
-        return
-    end
-
-    -- 🎬 CUTSCENE BLOCK
-    if (name == "SafeCutscene" or path:find("cutscene") or path:find("ending"))
-        and (method == "Play" or method:find("Ending") or method:find("Skippable")) then
-        warn("🎬 Cutscene BLOCKED:", method)
-        return
-    end
-
-    -- 🚪 GameHandler Door Toggle
-    if name == "GameHandler"
-        and method == "Toggle"
-        and tostring(...):lower():find("door") then
-        warn("🚪 Door Toggle BLOCKED")
-        return
-    end
-
-    return oldNamecall(self, ...)
-end)
-
--- 🚫 TELEPORT InvokeServer BLOCK
-mt.__index = newcclosure(function(self, key)
-    if scriptEnabled
-        and key == "InvokeServer"
-        and self.Name == "RequestTeleportAsync"
-        and self.Parent
-        and self.Parent.Name == "Remotes" then
-        warn("🚫 Teleport InvokeServer BLOCKED")
-        return function() return nil end
-    end
-    return oldIndex(self, key)
-end)
-
-setreadonly(mt, true)
-print("🔒 Advanced Metamethod Hook Applied")
-
--------------------------------------------------
--- PART 2: AUTO RESPAWN
--------------------------------------------------
-local function onCharacterAdded(char)
-    if not scriptEnabled then return end
-
-    local hum = char:WaitForChild("Humanoid", 5)
-    if hum then
-        hum.Died:Connect(function()
-            if scriptEnabled then
-                warn("💀 Death detected → Respawn")
-                player:LoadCharacter()
-            end
-        end)
-    end
-end
-
-if player.Character then
-    onCharacterAdded(player.Character)
-end
-player.CharacterAdded:Connect(onCharacterAdded)
-
--------------------------------------------------
--- PART 3: DISABLE GameModeSystem
--------------------------------------------------
-task.spawn(function()
-    pcall(function()
-        local client = playerScripts:WaitForChild("Client", 15)
-        local handler = client:WaitForChild("GameHandler", 15)
-        local mode = handler:WaitForChild("GameModeSystem", 10)
-
-        if mode and mode:IsA("LocalScript") then
-            mode.Disabled = true
-            warn("❌ GameModeSystem DISABLED")
-        end
-    end)
-end)
-
--------------------------------------------------
--- PART 4: GUI + SCRIPT CLEANER
--------------------------------------------------
-local function clean()
-    if not scriptEnabled then return end
-
-    -- GUI cleaner
-    for _, gui in ipairs(playerGui:GetChildren()) do
-        local n = gui.Name:lower()
-        if gui:IsA("ScreenGui") and (
-            n:find("death") or n:find("cutscene") or n:find("black")
-            or n:find("fade") or n:find("end") or n:find("tele")
-        ) then
-            gui:Destroy()
-        end
-    end
-
-    -- PlayerScripts cleaner
-    for _, s in ipairs(playerScripts:GetDescendants()) do
-        if s:IsA("LocalScript") and not s.Disabled then
-            local ln = s.Name:lower()
-            if ln:find("cutscene") or ln:find("gamemode")
-               or ln:find("handler") or ln:find("system") then
-                s.Disabled = true
-            end
-        end
-    end
-end
-
-task.spawn(function()
-    while task.wait(0.5) do
-        clean()
-    end
-end)
-
-clean()
-warn("✅ ULTIMATE SCRIPT LOADED | SINGLE TOGGLE ACTIVE")
-
-GuardTab:CreateButton({
-    Name = "Anti AFK By Aditi",
-    Callback = function()
-        Rayfield:Notify({
-            Title = "Loading",
-            Content = "Anti AFK load hora hai",
-            Duration = 4
-        })
-
-        local success, err = pcall(function()
-            do --[==[ INLINED sub/mod2.lua ]==]
-local Players = game:GetService("Players")
-local VirtualUser = game:GetService("VirtualUser")
-local RunService = game:GetService("RunService")
-
-local player = Players.LocalPlayer
-
-player.Idled:Connect(function()
-    VirtualUser:CaptureController()
-    VirtualUser:ClickButton2(Vector2.new())
-end)
-
-RunService.Heartbeat:Connect(function()
-    pcall(function()
-        local char = player.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if hum then
-            hum:Move(Vector3.new(0,0,0), true)
-        end
-    end)
-end)
-
-task.spawn(function()
-    while task.wait(math.random(40, 70)) do
-        pcall(function()
-            local cam = workspace.CurrentCamera
-            if cam then
-                cam.CFrame = cam.CFrame * CFrame.Angles(0, math.rad(math.random(-1,1) * 0.05), 0)
-            end
-            VirtualUser:CaptureController()
-            VirtualUser:ClickButton2(Vector2.new())
-        end)
-    end
-end)
-end
-        end)
-
-        if success then
-            Rayfield:Notify({
-                Title = "Success",
-                Content = "Anti AFK Successfully Loaded!",
-                Duration = 4
-            })
-        else
-            Rayfield:Notify({
-                Title = "Error",
-                Content = tostring(err),
-                Duration = 6
-            })
-        end
-    end
-})
-
--- ================== DETECTIVE TAB - OBFUSCATION-PROTECTED 
---===========================
--- MODULE START
---===========================
-local player = game:GetService("Players").LocalPlayer
-
-local DetectiveModule = {}
-DetectiveModule.AUTOCOLLECTRUNNING = false
-DetectiveModule.DELAY_BETWEEN = 0.1 -- Fixed to 0.1 always
-
-function DetectiveModule.getInstancesRoot()
-    local cur = workspace
-    for _, name in {"Data","Detective","Evidence","Instances"} do
-        cur = cur:FindFirstChild(name)
-        if not cur then return nil end
-    end
-    return cur
-end
-
-function DetectiveModule.safeTeleportTo(pos)
-    local char = player.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return nil end
-
-    local hrp = char.HumanoidRootPart
-    local old = hrp.CFrame
-
-    pcall(function()
-        hrp.CFrame = CFrame.new(pos + Vector3.new(0,3,0))
-    end)
-
-    return old
-end
-
-function DetectiveModule.tryActivatePrompt(prompt)
-    if not prompt or not prompt:IsA("ProximityPrompt") then return false end
-    local parentPart = prompt.Parent
-    if not parentPart or not parentPart:IsA("BasePart") then return false end
-
-    local old = DetectiveModule.safeTeleportTo(parentPart.Position)
-
-    task.wait(0.09)
-
-    pcall(function()
-        if prompt.HoldDuration > 0 then
-            fireproximityprompt(prompt, prompt.HoldDuration)
-        else
-            fireproximityprompt(prompt)
-        end
-    end)
-
-    task.wait(0.18)
-    return true, old
-end
-
-function DetectiveModule.collectAllPrompts()
-    if DetectiveModule.AUTOCOLLECTRUNNING then return end
-    DetectiveModule.AUTOCOLLECTRUNNING = true
-
-    task.spawn(function()
-        local root = DetectiveModule.getInstancesRoot()
-        if not root then DetectiveModule.AUTOCOLLECTRUNNING = false return end
-
-        local orig = nil
-
-        for _, folder in ipairs(root:GetChildren()) do
-            if not DetectiveModule.AUTOCOLLECTRUNNING then break end
-
-            local ppart = folder:FindFirstChild("PPart")
-            if ppart then
-                local prompt = ppart:FindFirstChildWhichIsA("ProximityPrompt", true)
-                if prompt and prompt.Enabled then
-                    local _, old = DetectiveModule.tryActivatePrompt(prompt)
-                    if old and not orig then orig = old end
-                    task.wait(0.1) -- fixed delay
-                end
-            end
-        end
-
-        -- Always teleport back automatically
-        if orig and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-            pcall(function()
-                player.Character.HumanoidRootPart.CFrame = orig
-            end)
-        end
-
-        DetectiveModule.AUTOCOLLECTRUNNING = false
-    end)
-end
-
---===========================
--- UI ELEMENTS
---===========================
-
-DetectiveTab:CreateSection("Auto Evidence Collector")
-
-DetectiveTab:CreateToggle({
-    Name = "Auto Collect Evidence",
-    CurrentValue = false,
-    Callback = function(v)
-        if v then
-            DetectiveModule.collectAllPrompts()
-        else
-            DetectiveModule.AUTOCOLLECTRUNNING = false
-        end
-    end
-})
-
--- SUBMIT EVIDENCE BUTTON (No Notifications)
-DetectiveTab:CreateButton({
-    Name = "Submit Evidence",
-    Callback = function()
-
-        local prompt = workspace.Data.Detective.Boat["Speedy Bowrider"].RearPart.Attachment.ProximityPrompt
-        if not prompt then return end
-
-        local char = player.Character
-        if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-
-        local hrp = char.HumanoidRootPart
-        local origCFrame = hrp.CFrame
-
-        -- PROMPT FIXES
-        local origDist = prompt.MaxActivationDistance or 10
-        local origEnabled = prompt.Enabled
-        local origLOS = prompt.RequiresLineOfSight
-        local origHold = prompt.HoldDuration
-
-        prompt.MaxActivationDistance = 50
-        prompt.Enabled = true
-        prompt.RequiresLineOfSight = false
-        prompt.HoldDuration = 0.5
-
-        -- Teleport to prompt
-        local parentPart = prompt.Parent.Parent
-        local targetPos = parentPart.Position + Vector3.new(0, 2, 0)
-        hrp.CFrame = CFrame.new(targetPos)
-
-        task.wait(0.2)
-
-        -- Fire prompt
-        pcall(function()
-            fireproximityprompt(prompt, 0.5)
-        end)
-
-        task.wait(0.6)
-
-        -- Restore prompt settings
-        prompt.MaxActivationDistance = origDist
-        prompt.Enabled = origEnabled
-        prompt.RequiresLineOfSight = origLOS
-        prompt.HoldDuration = origHold
-
-        -- Teleport back
-        hrp.CFrame = origCFrame
-    end
-})
-
--- Flag to ensure single activation
-local extraLifeUsed = false
-
--- Button to invoke the remote once
-DetectiveTab:CreateButton({
-    Name = "Activate Extra Life",
-    Callback = function()
-        if extraLifeUsed then return end -- already activated, do nothing
-
-        local ReplicatedStorage = game:GetService("ReplicatedStorage")
-        pcall(function()
-            ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ExtraLifePurchase"):InvokeServer()
-        end)
-
-        extraLifeUsed = true -- mark as used
-    end
-})
-
--- ================== BABY PICKUP SECTION (FAST + INSTANT TELEPORT BACK) ==================
-local Players = game:GetService("Players")
-local player = Players.LocalPlayer
-
-
---====================================================
--- AUTO BABY PICKUP SYSTEM (Teleport Back ALWAYS ON)
---====================================================
-local autoBabyPickup = false
-local lastBabyFired = {}
-
-local function fireBabyPrompt(prompt)
-    if not prompt or not prompt:IsA("ProximityPrompt") then return false end
-
-    local now = tick()
-    if lastBabyFired[prompt] and now - lastBabyFired[prompt] < 0.05 then 
-        return false 
-    end
-
-    local char = player.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return false end
-
-    local hrp = char.HumanoidRootPart
-    local originalCF = hrp.CFrame
-
-    local part = prompt.Parent
-    if not part or not part:IsA("BasePart") then return false end
-
-    -- Teleport above the baby
-    pcall(function()
-        hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 3, 0))
-    end)
-
-    -- Fire the prompt (hold or tap)
-    pcall(function()
-        if prompt.HoldDuration > 0 then
-            fireproximityprompt(prompt, prompt.HoldDuration)
-        else
-            fireproximityprompt(prompt)
-        end
-    end)
-
-    -- Teleport back instantly (always ON)
-    pcall(function()
-        hrp.CFrame = originalCF
-    end)
-
-    lastBabyFired[prompt] = tick()
-    return true
-end
-
-
---====================================================
--- UI SECTION
---====================================================
-PlayerTab:CreateSection("Baby Pickup (Fast + Instant Back)")
-
-PlayerTab:CreateToggle({
-    Name = "Auto Baby Pickup",
-    CurrentValue = false,
-    Callback = function(Value)
-        autoBabyPickup = Value
-
-        if Value then
-            task.spawn(function()
-                while autoBabyPickup do
-                    for _, obj in ipairs(workspace:GetDescendants()) do
-                        if not autoBabyPickup then break end
-
-                        if obj:IsA("ProximityPrompt")
-                        and obj.Name == "PickupPrompt"
-                        and obj.Parent
-                        and obj.Parent.Parent
-                        and obj.Parent.Parent.Name == "BabyPickup" then
-                            fireBabyPrompt(obj)
-                        end
-                    end
-                    task.wait(0.05)
-                end
-            end)
-        end
-    end
-})
-
-MiscellaneousTab:CreateToggle({
-   Name = "Frontman Highlighter",
-   CurrentValue = false,
-   Flag = "highlighter",
-   Callback = function(Value)
-       -- Frontman Highlighter Script
-       -- This script highlights the Frontman player with a yellow glow
-
-       local Players = game:GetService("Players")
-       local ReplicatedStorage = game:GetService("ReplicatedStorage")
-       local RunService = game:GetService("RunService")
-
-       local LocalPlayer = Players.LocalPlayer
-
-       -- Function to create highlight effect
-       local function createFrontmanHighlight(player)
-           if not player.Character then
-               return nil
-           end
-           
-           -- Create highlight object
-           local highlight = Instance.new("Highlight")
-           highlight.Name = "FrontmanHighlight"
-           highlight.FillColor = Color3.fromRGB(255, 255, 0)  -- Yellow
-           highlight.OutlineColor = Color3.fromRGB(255, 215, 0) -- Gold outline
-           highlight.FillTransparency = 0.3
-           highlight.OutlineTransparency = 0
-           highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-           highlight.Parent = player.Character
-           
-           return highlight
-       end
-
-       -- Function to remove highlight
-       local function removeFrontmanHighlight(player)
-           if player.Character then
-               local existingHighlight = player.Character:FindFirstChild("FrontmanHighlight")
-               if existingHighlight then
-                   existingHighlight:Destroy()
-               end
-           end
-       end
-
-       -- Function to remove all highlights from all players
-       local function removeAllHighlights()
-           for _, player in ipairs(Players:GetPlayers()) do
-               removeFrontmanHighlight(player)
-           end
-       end
-
-       -- Function to check for Frontman and apply highlight
-       local function checkAndHighlightFrontman()
-           for _, player in ipairs(Players:GetPlayers()) do
-               -- Remove any existing highlights first
-               removeFrontmanHighlight(player)
-               
-               -- Check if this player is the Frontman
-               if player:GetAttribute("IsFrontman") then
-                   -- Add highlight to Frontman
-                   local highlight = createFrontmanHighlight(player)
-                   
-                   -- If character doesn't exist yet, wait for it
-                   if not highlight then
-                       player.CharacterAdded:Connect(function()
-                           wait(1) -- Wait for character to fully load
-                           if player:GetAttribute("IsFrontman") then
-                               createFrontmanHighlight(player)
-                           end
-                       end)
-                   end
-               end
-           end
-       end
-
-       -- Table to store connections so we can disconnect them later
-       local connections = {}
-
-       -- Listen for attribute changes
-       local function setupFrontmanTracking()
-           -- Initial check
-           checkAndHighlightFrontman()
-           
-           -- Listen for changes to IsFrontman attribute on all players
-           for _, player in ipairs(Players:GetPlayers()) do
-               local connection = player:GetAttributeChangedSignal("IsFrontman"):Connect(function()
-                   checkAndHighlightFrontman()
-               end)
-               table.insert(connections, connection)
-           end
-           
-           -- Listen for new players
-           local playerAddedConnection = Players.PlayerAdded:Connect(function(player)
-               local attributeConnection = player:GetAttributeChangedSignal("IsFrontman"):Connect(function()
-                   checkAndHighlightFrontman()
-               end)
-               table.insert(connections, attributeConnection)
-               
-               local characterConnection = player.CharacterAdded:Connect(function(character)
-                   -- Wait a moment for attributes to load
-                   wait(0.5)
-                   if player:GetAttribute("IsFrontman") then
-                       createFrontmanHighlight(player)
-                   end
-               end)
-               table.insert(connections, characterConnection)
-           end)
-           table.insert(connections, playerAddedConnection)
-           
-           -- Listen for character changes on existing players
-           for _, player in ipairs(Players:GetPlayers()) do
-               local characterConnection = player.CharacterAdded:Connect(function(character)
-                   wait(0.5)
-                   if player:GetAttribute("IsFrontman") then
-                       createFrontmanHighlight(player)
-                   end
-               end)
-               table.insert(connections, characterConnection)
-           end
-       end
-
-       if Value then
-           -- Toggle is ON - start tracking the Frontman
-           setupFrontmanTracking()
-       else
-           -- Toggle is OFF - remove all highlights and disconnect events
-           removeAllHighlights()
-           
-           -- Disconnect all connections
-           for _, connection in ipairs(connections) do
-               connection:Disconnect()
-           end
-           connections = {} -- Clear the connections table
-       end
-   end,
-})
-
-DetectiveTab:CreateButton({
-   Name = "Teleport To Boat",
-   Callback = function()
-    game.Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart").CFrame = CFrame.new(-2908.92, -786.00, 15485.87)
-   end,
-})
-
--- GAMEMODE SECTION
-MiscellaneousTab:CreateSection("Attach To Player GUI")
-
-MiscellaneousTab:CreateButton({
-    Name = "Follow Player GUI",
-    Callback = function()
-        Rayfield:Notify({
-            Title = "Loading",
-            Content = "Script GUI load ho raha hai...",
-            Duration = 4
-        })
-
-        local success, err = pcall(function()
-            do --[==[ INLINED sub/mod3.lua ]==]
--- == SERVICES ==
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local CoreGui = game:GetService("CoreGui")
-local LocalPlayer = Players.LocalPlayer
-
--- == LOGIC VARIABLES ==
-local FollowEnabled = false
-local FaceTarget = false
-local TargetPlayer = nil
-local FollowDistance = 5
-local FollowSpeed = 10
-local Minimized = false
-
--- == 🛠️ RESPAWN FIX HANDLER ==
-local Character, HRP
-local function UpdateCharacter(newChar)
-	Character = newChar
-	HRP = Character:WaitForChild("HumanoidRootPart", 5)
-end
-if LocalPlayer.Character then UpdateCharacter(LocalPlayer.Character) end
-LocalPlayer.CharacterAdded:Connect(UpdateCharacter)
-
--- == 🎨 AESTHETIC THEME (Dark Inside, Purple Outside) ==
-local Theme = {
-	Background = Color3.fromRGB(12, 12, 14),   -- Pure Sleek Dark (No purple tint)
-	Header = Color3.fromRGB(18, 18, 22),       -- Slightly lighter dark for header
-	Surface = Color3.fromRGB(24, 24, 28),      -- Dark grey for buttons/elements
-	Accent = Color3.fromRGB(180, 0, 255),      -- Pure Neon Purple 💜
-	Text = Color3.fromRGB(255, 255, 255),      -- Pure White
-	SubText = Color3.fromRGB(170, 170, 170),   -- Clean Grey
-	ToggleOff = Color3.fromRGB(40, 40, 45),    -- Grey for off switches
-	CloseBtn = Color3.fromRGB(255, 60, 60),    -- Bright Red
-	MinBtn = Color3.fromRGB(255, 255, 255)     -- White
-}
-
--- ScreenGui Setup
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "Aditi On Top"
-ScreenGui.Parent = CoreGui
-ScreenGui.ResetOnSpawn = false
-ScreenGui.IgnoreGuiInset = true
-
--- ==========================================
--- 🎬 1. GUARANTEED INTRO ANIMATION
--- ==========================================
-local IntroBg = Instance.new("Frame")
-IntroBg.Size = UDim2.new(1, 0, 1, 0)
-IntroBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-IntroBg.BackgroundTransparency = 0
-IntroBg.ZIndex = 100
-IntroBg.Parent = ScreenGui
-
-local IntroText = Instance.new("TextLabel")
-IntroText.Text = "Aditi On Top"
-IntroText.Font = Enum.Font.GothamBlack
-IntroText.TextSize = 20 -- Starts small
-IntroText.TextColor3 = Theme.Accent
-IntroText.BackgroundTransparency = 1
-IntroText.Position = UDim2.new(0.5, 0, 0.5, 0)
-IntroText.AnchorPoint = Vector2.new(0.5, 0.5)
-IntroText.TextTransparency = 1
-IntroText.ZIndex = 101
-IntroText.Parent = IntroBg
-
-local IntroGlow = Instance.new("UIStroke", IntroText)
-IntroGlow.Color = Theme.Accent; IntroGlow.Thickness = 0; IntroGlow.Transparency = 1
-
--- Play Intro
-TweenService:Create(IntroText, TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {TextTransparency = 0, TextSize = 65}):Play()
-TweenService:Create(IntroGlow, TweenInfo.new(1), {Thickness = 3, Transparency = 0}):Play()
-task.wait(1.5)
-TweenService:Create(IntroText, TweenInfo.new(0.5, Enum.EasingStyle.Sine), {TextTransparency = 1, TextSize = 100}):Play()
-TweenService:Create(IntroGlow, TweenInfo.new(0.5), {Transparency = 1, Thickness = 0}):Play()
-TweenService:Create(IntroBg, TweenInfo.new(0.5), {BackgroundTransparency = 1}):Play()
-task.wait(0.5)
-IntroBg:Destroy()
-
--- ==========================================
--- 🖼️ 2. MAIN UI LAYERING
--- ==========================================
-local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 240, 0, 360) 
-MainFrame.Position = UDim2.new(0.5, -120, 0.5, -180)
-MainFrame.BackgroundTransparency = 1 
-MainFrame.Parent = ScreenGui
-
-local BgFrame = Instance.new("Frame")
-BgFrame.Size = UDim2.new(1, 0, 1, 0)
-BgFrame.BackgroundColor3 = Theme.Background
-BgFrame.ClipsDescendants = true
-BgFrame.Parent = MainFrame
-Instance.new("UICorner", BgFrame).CornerRadius = UDim.new(0, 12)
-
--- 🟣 ONLY BOUNDARY IS PURPLE
-local OutlineFrame = Instance.new("Frame")
-OutlineFrame.Size = UDim2.new(1, 0, 1, 0)
-OutlineFrame.BackgroundTransparency = 1
-OutlineFrame.Parent = MainFrame
-Instance.new("UICorner", OutlineFrame).CornerRadius = UDim.new(0, 12)
-local MainStroke = Instance.new("UIStroke", OutlineFrame)
-MainStroke.Thickness = 2
-MainStroke.Color = Theme.Accent
-MainStroke.Transparency = 0.1 -- High visibility
-
--- ==========================================
--- ✨ 3. BETTER VISIBLE ANIMATED BACKGROUND
--- ==========================================
-local ParticleContainer = Instance.new("Frame")
-ParticleContainer.Size = UDim2.new(1, 0, 1, 0)
-ParticleContainer.BackgroundTransparency = 1
-ParticleContainer.Parent = BgFrame
-
-task.spawn(function()
-	while task.wait(0.12) do
-		if not ScreenGui.Parent then break end
-		local sprinkle = Instance.new("Frame")
-		local size = math.random(3, 6) -- Bigger particles
-		sprinkle.Size = UDim2.new(0, size, 0, size)
-		
-		local startX = math.random(0, 100) / 100
-		sprinkle.Position = UDim2.new(startX, 0, 1.1, 0)
-		sprinkle.BackgroundColor3 = Theme.Accent
-		sprinkle.BackgroundTransparency = math.random(20, 60) / 100 -- More visible now
-		sprinkle.Rotation = math.random(0, 180)
-		Instance.new("UICorner", sprinkle).CornerRadius = UDim.new(1, 0)
-		sprinkle.Parent = ParticleContainer
-		
-		local duration = math.random(4, 7)
-		local endX = startX + (math.random(-20, 20) / 100)
-		
-		local tween = TweenService:Create(sprinkle, TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-			Position = UDim2.new(endX, 0, -0.2, 0),
-			BackgroundTransparency = 1,
-			Rotation = sprinkle.Rotation + math.random(90, 180)
-		})
-		tween:Play()
-		tween.Completed:Connect(function() sprinkle:Destroy() end)
-	end
-end)
-
--- Main UI Pop In
-MainFrame.Size = UDim2.new(0, 240, 0, 0)
-TweenService:Create(MainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0, 240, 0, 360)}):Play()
-
--- Drag Logic
-local dragging, dragStart, startPos
-MainFrame.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = true; dragStart = input.Position; startPos = MainFrame.Position
-	end
-end)
-UserInputService.InputChanged:Connect(function(input)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		local delta = input.Position - dragStart
-		MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-	end
-end)
-MainFrame.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
-end)
-
--- ==========================================
--- 🛠️ 4. HEADER & PERFECT BUTTON POSITIONS
--- ==========================================
-local Header = Instance.new("Frame")
-Header.Size = UDim2.new(1, 0, 0, 40)
-Header.BackgroundColor3 = Theme.Header
-Header.BackgroundTransparency = 0
-Header.BorderSizePixel = 0
-Header.Parent = BgFrame
-
-local TitleLabel = Instance.new("TextLabel")
-TitleLabel.Size = UDim2.new(1, -70, 1, 0)
-TitleLabel.Position = UDim2.new(0, 15, 0, 0)
-TitleLabel.Text = "Follow Player by Aditi"
-TitleLabel.TextColor3 = Theme.Accent
-TitleLabel.Font = Enum.Font.GothamBlack
-TitleLabel.TextSize = 14
-TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-TitleLabel.BackgroundTransparency = 1
-TitleLabel.Parent = Header
-
--- 🔴 Close Button (Shifted left so it doesn't hide behind curves)
-local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.new(0, 30, 0, 30)
-CloseBtn.Position = UDim2.new(1, -35, 0, 5) 
-CloseBtn.Text = "✖"
-CloseBtn.TextColor3 = Theme.CloseBtn 
-CloseBtn.BackgroundTransparency = 1
-CloseBtn.Font = Enum.Font.GothamBold
-CloseBtn.TextSize = 14
-CloseBtn.Parent = Header
-
-CloseBtn.MouseEnter:Connect(function() TweenService:Create(CloseBtn, TweenInfo.new(0.2), {TextSize = 16}):Play() end)
-CloseBtn.MouseLeave:Connect(function() TweenService:Create(CloseBtn, TweenInfo.new(0.2), {TextSize = 14}):Play() end)
-CloseBtn.MouseButton1Click:Connect(function() 
-	TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Size = UDim2.new(0, 240, 0, 0)}):Play()
-	task.wait(0.3); ScreenGui:Destroy() 
-end)
-
--- ⚪ Minimize Button
-local MinBtn = Instance.new("TextButton")
-MinBtn.Size = UDim2.new(0, 30, 0, 30)
-MinBtn.Position = UDim2.new(1, -65, 0, 5)
-MinBtn.Text = "—"
-MinBtn.TextColor3 = Theme.MinBtn
-MinBtn.BackgroundTransparency = 1
-MinBtn.Font = Enum.Font.GothamBold
-MinBtn.TextSize = 14
-MinBtn.Parent = Header
-
-MinBtn.MouseEnter:Connect(function() TweenService:Create(MinBtn, TweenInfo.new(0.2), {TextColor3 = Theme.Accent}):Play() end)
-MinBtn.MouseLeave:Connect(function() TweenService:Create(MinBtn, TweenInfo.new(0.2), {TextColor3 = Theme.MinBtn}):Play() end)
-
--- ==========================================
--- 📜 5. CONTENT AREA
--- ==========================================
-local Content = Instance.new("ScrollingFrame")
-Content.Size = UDim2.new(1, 0, 1, -40)
-Content.Position = UDim2.new(0, 0, 0, 40)
-Content.BackgroundTransparency = 1
-Content.BorderSizePixel = 0
-Content.ScrollBarThickness = 2
-Content.ScrollBarImageColor3 = Theme.Accent
-Content.CanvasSize = UDim2.new(0, 0, 0, 0)
-Content.AutomaticCanvasSize = Enum.AutomaticSize.Y
-Content.Parent = BgFrame
-
-local UIList = Instance.new("UIListLayout", Content)
-UIList.SortOrder = Enum.SortOrder.LayoutOrder
-UIList.Padding = UDim.new(0, 8)
-local UIPadding = Instance.new("UIPadding", Content)
-UIPadding.PaddingTop = UDim.new(0, 10); UIPadding.PaddingBottom = UDim.new(0, 10)
-UIPadding.PaddingLeft = UDim.new(0, 15); UIPadding.PaddingRight = UDim.new(0, 15)
-
-MinBtn.MouseButton1Click:Connect(function()
-	Minimized = not Minimized
-	if Minimized then
-		TweenService:Create(MainFrame, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Size = UDim2.new(0, 240, 0, 40)}):Play()
-		Content.Visible = false; MinBtn.Text = "＋"
-	else
-		TweenService:Create(MainFrame, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Size = UDim2.new(0, 240, 0, 360)}):Play()
-		Content.Visible = true; MinBtn.Text = "—"
-	end
-end)
-
-local function CreateSection(text)
-	local L = Instance.new("TextLabel")
-	L.Size = UDim2.new(1, 0, 0, 15)
-	L.BackgroundTransparency = 1
-	L.Text = text
-	L.TextColor3 = Theme.SubText
-	L.Font = Enum.Font.GothamBold
-	L.TextSize = 10
-	L.TextXAlignment = Enum.TextXAlignment.Left
-	L.Parent = Content
-end
-
--- TARGET SELECTION
-CreateSection("TARGET")
-local PlayerScroll = Instance.new("ScrollingFrame")
-PlayerScroll.Size = UDim2.new(1, 0, 0, 95) 
-PlayerScroll.BackgroundColor3 = Theme.Background
-PlayerScroll.BackgroundTransparency = 1 -- Hide scroll background to look cleaner
-PlayerScroll.BorderSizePixel = 0
-PlayerScroll.ScrollBarThickness = 2
-PlayerScroll.ScrollBarImageColor3 = Theme.Accent
-PlayerScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-PlayerScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-PlayerScroll.Parent = Content
-
-local PListLayout = Instance.new("UIListLayout", PlayerScroll)
-PListLayout.Padding = UDim.new(0, 4)
-
--- 🎯 CURRENT TARGET INDICATOR (Clean look)
-local CurrentTargetLabel = Instance.new("TextLabel")
-CurrentTargetLabel.Size = UDim2.new(1, 0, 0, 15)
-CurrentTargetLabel.BackgroundTransparency = 1
-CurrentTargetLabel.Text = "🎯 TARGET: NONE"
-CurrentTargetLabel.TextColor3 = Theme.Text
-CurrentTargetLabel.Font = Enum.Font.GothamSemibold
-CurrentTargetLabel.TextSize = 11
-CurrentTargetLabel.TextXAlignment = Enum.TextXAlignment.Left
-CurrentTargetLabel.Parent = Content
-
-local function RefreshPlayers()
-	for _, v in pairs(PlayerScroll:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end
-	for _, p in pairs(Players:GetPlayers()) do
-		if p ~= LocalPlayer then
-			local Btn = Instance.new("TextButton")
-			Btn.Size = UDim2.new(1, -6, 0, 28) 
-			Btn.Position = UDim2.new(0, 3, 0, 0)
-			Btn.BackgroundColor3 = Theme.Surface
-			Btn.BackgroundTransparency = 0
-			Btn.Text = "  " .. p.Name
-			Btn.TextColor3 = Theme.Text
-			Btn.Font = Enum.Font.GothamMedium
-			Btn.TextSize = 12
-			Btn.TextXAlignment = Enum.TextXAlignment.Left
-			Btn.Parent = PlayerScroll
-			Btn.AutoButtonColor = false
-			Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 6)
-			
-			-- Hover Effects (Clean Grey to Lighter Grey)
-			Btn.MouseEnter:Connect(function() if TargetPlayer ~= p then TweenService:Create(Btn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(40, 40, 45)}):Play() end end)
-			Btn.MouseLeave:Connect(function() if TargetPlayer ~= p then TweenService:Create(Btn, TweenInfo.new(0.2), {BackgroundColor3 = Theme.Surface}):Play() end end)
-			
-			Btn.MouseButton1Click:Connect(function()
-				TargetPlayer = p
-				CurrentTargetLabel.Text = "🎯 TARGET: " .. string.upper(p.Name)
-				CurrentTargetLabel.TextColor3 = Theme.Accent -- Turns purple when selected
-				
-				for _, b in pairs(PlayerScroll:GetChildren()) do
-					if b:IsA("TextButton") then TweenService:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = Theme.Surface, TextColor3 = Theme.Text}):Play() end
-				end
-				-- Selected state is Pure Purple
-				TweenService:Create(Btn, TweenInfo.new(0.2), {BackgroundColor3 = Theme.Accent, TextColor3 = Color3.fromRGB(255, 255, 255)}):Play()
-			end)
-		end
-	end
-end
-RefreshPlayers()
-Players.PlayerAdded:Connect(RefreshPlayers); Players.PlayerRemoving:Connect(RefreshPlayers)
-
--- CONTROLS
-CreateSection("CONTROLS")
-local function CreateToggle(text, callback)
-	local Frame = Instance.new("Frame")
-	Frame.Size = UDim2.new(1, 0, 0, 36)
-	Frame.BackgroundColor3 = Theme.Surface
-	Frame.Parent = Content
-	Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 8)
-	
-	local Label = Instance.new("TextLabel")
-	Label.Size = UDim2.new(0.7, 0, 1, 0)
-	Label.Position = UDim2.new(0, 12, 0, 0)
-	Label.BackgroundTransparency = 1
-	Label.Text = text
-	Label.TextColor3 = Theme.Text
-	Label.Font = Enum.Font.GothamMedium
-	Label.TextSize = 12
-	Label.TextXAlignment = Enum.TextXAlignment.Left
-	Label.Parent = Frame
-	
-	local Indicator = Instance.new("Frame")
-	Indicator.Size = UDim2.new(0, 34, 0, 18)
-	Indicator.Position = UDim2.new(1, -46, 0.5, -9)
-	Indicator.BackgroundColor3 = Theme.ToggleOff
-	Indicator.Parent = Frame
-	Instance.new("UICorner", Indicator).CornerRadius = UDim.new(1, 0)
-	
-	local Knob = Instance.new("Frame")
-	Knob.Size = UDim2.new(0, 14, 0, 14)
-	Knob.Position = UDim2.new(0, 2, 0.5, -7)
-	Knob.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
-	Knob.Parent = Indicator
-	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
-	
-	local Btn = Instance.new("TextButton")
-	Btn.Size = UDim2.new(1,0,1,0); Btn.BackgroundTransparency = 1; Btn.Text = ""; Btn.Parent = Frame
-	
-	local isOn = false
-	Btn.MouseButton1Click:Connect(function()
-		isOn = not isOn
-		callback(isOn)
-		if isOn then
-			TweenService:Create(Indicator, TweenInfo.new(0.3, Enum.EasingStyle.Quart), {BackgroundColor3 = Theme.Accent}):Play()
-			TweenService:Create(Knob, TweenInfo.new(0.3, Enum.EasingStyle.Quart), {Position = UDim2.new(1, -16, 0.5, -7), BackgroundColor3 = Color3.fromRGB(255, 255, 255)}):Play()
-		else
-			TweenService:Create(Indicator, TweenInfo.new(0.3, Enum.EasingStyle.Quart), {BackgroundColor3 = Theme.ToggleOff}):Play()
-			TweenService:Create(Knob, TweenInfo.new(0.3, Enum.EasingStyle.Quart), {Position = UDim2.new(0, 2, 0.5, -7), BackgroundColor3 = Color3.fromRGB(200, 200, 200)}):Play()
-		end
-	end)
-end
-CreateToggle("Enable Follow", function(s) FollowEnabled = s end)
-CreateToggle("Face Target", function(s) FaceTarget = s end)
-
--- ==========================================
--- 🎚️ 6. SLIDER (FIXED FOR MOBILE/TOUCH)
--- ==========================================
-local DistLabel = Instance.new("TextLabel")
-DistLabel.Size = UDim2.new(1, 0, 0, 15)
-DistLabel.BackgroundTransparency = 1
-DistLabel.Text = "DISTANCE: " .. FollowDistance
-DistLabel.TextColor3 = Theme.Accent
-DistLabel.Font = Enum.Font.GothamBold
-DistLabel.TextSize = 10
-DistLabel.TextXAlignment = Enum.TextXAlignment.Left
-DistLabel.Parent = Content
-
-local SliderBg = Instance.new("Frame")
-SliderBg.Size = UDim2.new(1, 0, 0, 6)
-SliderBg.BackgroundColor3 = Theme.ToggleOff
-SliderBg.Parent = Content
-Instance.new("UICorner", SliderBg).CornerRadius = UDim.new(1, 0)
-
-local SliderFill = Instance.new("Frame")
-SliderFill.Size = UDim2.new(FollowDistance/50, 0, 1, 0)
-SliderFill.BackgroundColor3 = Theme.Accent
-SliderFill.Parent = SliderBg
-Instance.new("UICorner", SliderFill).CornerRadius = UDim.new(1, 0)
-
-local SliderKnob = Instance.new("Frame")
-SliderKnob.Size = UDim2.new(0, 14, 0, 14)
-SliderKnob.Position = UDim2.new(1, -7, 0.5, -7)
-SliderKnob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-SliderKnob.Parent = SliderFill
-Instance.new("UICorner", SliderKnob).CornerRadius = UDim.new(1, 0)
-
-local Trigger = Instance.new("TextButton")
-Trigger.Size = UDim2.new(1, 0, 0, 30)
-Trigger.Position = UDim2.new(0, 0, 0.5, -15)
-Trigger.BackgroundTransparency = 1
-Trigger.Text = ""
-Trigger.Parent = SliderBg
-
-local draggingSlider = false
-
-local function UpdateSlider(input)
-	local mPos = input.Position.X
-	local bPos = SliderBg.AbsolutePosition.X
-	local bSize = SliderBg.AbsoluteSize.X
-	local p = math.clamp((mPos - bPos) / bSize, 0, 1)
-	
-	TweenService:Create(SliderFill, TweenInfo.new(0.05, Enum.EasingStyle.Sine), {Size = UDim2.new(p, 0, 1, 0)}):Play()
-	FollowDistance = math.floor(p * 50)
-	DistLabel.Text = "DISTANCE: " .. FollowDistance
-end
-
-Trigger.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		draggingSlider = true
-		UpdateSlider(input)
-	end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-	if draggingSlider and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		UpdateSlider(input)
-	end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		draggingSlider = false
-	end
-end)
-
--- == ⚙️ LOGIC LOOP ==
-RunService.RenderStepped:Connect(function(dt)
-	if FollowEnabled and TargetPlayer and TargetPlayer.Character and TargetPlayer.Character:FindFirstChild("HumanoidRootPart") then
-		if Character and HRP then
-			local tHRP = TargetPlayer.Character.HumanoidRootPart
-			local goal = tHRP.CFrame * CFrame.new(0, 0, FollowDistance)
-			if FaceTarget then goal = CFrame.new(HRP.Position, tHRP.Position) * CFrame.new(0, 0, FollowDistance) end
-			HRP.CFrame = HRP.CFrame:Lerp(goal, math.clamp(FollowSpeed * dt, 0, 1))
-		end
-	end
-end)
-
-end
-        end)
-
-        if success then
-            Rayfield:Notify({
-                Title = "Success",
-                Content = "GUI Successfully Loaded!",
-                Duration = 4
-            })
-        else
-            Rayfield:Notify({
-                Title = "Error",
-                Content = tostring(err),
-                Duration = 6
-            })
-        end
-    end
-})
-
--- GAMEMODE SECTION
-MiscellaneousTab:CreateSection("Wins Farm")
-
-local farmEnabled = false
-local speedValue = 0.1  -- default speed
-
--- Toggle
-MiscellaneousTab:CreateToggle({
-   Name = "Enable Farm( for Player and Guard)",
-   CurrentValue = false,
-   Callback = function(Value)
-      farmEnabled = Value
-   end,
-})
-
--- Loop (Example Only)
-task.spawn(function()
-   while task.wait(speedValue) do
-      if farmEnabled then
-         print("Farming at speed:", speedValue)
-         game:GetService("ReplicatedStorage")
-  :WaitForChild("Remotes")
-  :WaitForChild("ExtraLifePurchase")
-  :InvokeServer()
-      end
-   end
-end)
-
--- GAMEMODE SECTION
-MiscellaneousTab:CreateSection("Flying")
-
--- Variables
-local player = game.Players.LocalPlayer
-local character = player.Character or player.CharacterAdded:Wait()
-local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
-local humanoid = character:WaitForChild("Humanoid")
-
-local flying = false
-local flySpeed = 50
-local acceleration = 1
-local currentVelocity = Vector3.new(0,0,0)
-local hoverHeight = nil
-
--- Smooth Fly with Auto Hover
-local function Fly()
-    local bv = Instance.new("BodyVelocity")
-    bv.MaxForce = Vector3.new(1e5,1e5,1e5)
-    bv.Velocity = Vector3.new(0,0,0)
-    bv.Parent = humanoidRootPart
-
-    local bg = Instance.new("BodyGyro")
-    bg.MaxTorque = Vector3.new(1e5,1e5,1e5)
-    bg.CFrame = humanoidRootPart.CFrame
-    bg.Parent = humanoidRootPart
-
-    local RunService = game:GetService("RunService")
-    hoverHeight = humanoidRootPart.Position.Y
-
-    while flying and humanoidRootPart.Parent do
-        local cam = workspace.CurrentCamera
-        local moveDir = humanoid.MoveDirection
-
-        -- Calculate vertical velocity
-        local vertical = moveDir.Magnitude * math.sin(cam.CFrame.LookVector.Y) * flySpeed
-
-        -- If joystick is almost idle, maintain hover
-        if moveDir.Magnitude < 0.05 then
-            vertical = (hoverHeight - humanoidRootPart.Position.Y) * 2 -- PID-like correction
-        else
-            hoverHeight = humanoidRootPart.Position.Y
-        end
-
-        local desiredVelocity = (moveDir * flySpeed) + Vector3.new(0, vertical, 0)
-
-        -- Smooth acceleration/deceleration
-        currentVelocity = currentVelocity:Lerp(desiredVelocity, acceleration)
-        bv.Velocity = currentVelocity
-
-        -- Face camera direction
-        bg.CFrame = CFrame.new(humanoidRootPart.Position, humanoidRootPart.Position + cam.CFrame.LookVector)
-
-        RunService.RenderStepped:Wait()
-    end
-
-    bv:Destroy()
-    bg:Destroy()
-end
-
--- UI
-
-MiscellaneousTab:CreateToggle({
-    Name = "Enable Fly",
-    CurrentValue = false,
-    Callback = function(val)
-        flying = val
-        if val then
-            Fly()
-        end
-    end
-})
-
-MiscellaneousTab:CreateSlider({
-    Name = "Max Speed",
-    Range = {0,500},
-    Increment = 5,
-    Suffix = "Speed",
-    CurrentValue = 50,
-    Callback = function(val)
-        flySpeed = val
-    end
-})
-
-MiscellaneousTab:CreateSlider({
-    Name = "Acceleration",
-    Range = {0.05,1},
-    Increment = 0.05,
-    Suffix = "Smoothness",
-    CurrentValue = 1,
-    Callback = function(val)
-        acceleration = val
-    end
-})
-
--- SUPER ULTRA MODE = WORLD 90% INVISIBLE
-----------------------------------------------------------------
-
-local originalData = {}  -- for resetting
-
-----------------------------------------------------------------
--- SAVE ORIGINAL WORLD DATA
-----------------------------------------------------------------
-local function saveOriginal(obj)
-    if not originalData[obj] then
-        originalData[obj] = {}
-
-        if obj:IsA("BasePart") or obj:IsA("MeshPart") or obj:IsA("UnionOperation") then
-            originalData[obj].Transparency = obj.Transparency
-            originalData[obj].Material = obj.Material
-            originalData[obj].Reflectance = obj.Reflectance
-        end
-
-        if obj:IsA("Decal") or obj:IsA("Texture") then
-            originalData[obj].Transparency = obj.Transparency
-        end
-
-        if obj:IsA("ParticleEmitter")
-        or obj:IsA("Trail")
-        or obj:IsA("Smoke")
-        or obj:IsA("Fire")
-        or obj:IsA("Beam") then
-            originalData[obj].Enabled = obj.Enabled
-        end
-    end
-end
-
-----------------------------------------------------------------
--- RESTORE ORIGINAL WORLD DATA
-----------------------------------------------------------------
-local function restoreOriginal()
-    for obj, data in pairs(originalData) do
-        if obj and obj.Parent then
-            for prop, value in pairs(data) do
-                pcall(function()
-                    obj[prop] = value
                 end)
             end
         end
-    end
+    end)
+
+    local antiAfkLoaded = false
+    GuardTab:CreateButton({
+        Name = "Anti AFK • NANI & NITHISH",
+        Callback = function()
+            if antiAfkLoaded then
+                Notify("Anti AFK", "Already active!", 3)
+                return
+            end
+            antiAfkLoaded = true
+            LP.Idled:Connect(function()
+                pcall(function()
+                    VirtualUser:CaptureController()
+                    VirtualUser:ClickButton2(Vector2.new())
+                end)
+            end)
+            RunService.Heartbeat:Connect(function()
+                pcall(function()
+                    local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                    if hum then hum:Move(Vector3.new(0, 0, 0), true) end
+                end)
+            end)
+            task.spawn(function()
+                while task.wait(math.random(40, 70)) do
+                    pcall(function()
+                        local cam = Workspace.CurrentCamera
+                        if cam then
+                            cam.CFrame = cam.CFrame * CFrame.Angles(0, math.rad(math.random(-1, 1) * 0.05), 0)
+                        end
+                        VirtualUser:CaptureController()
+                        VirtualUser:ClickButton2(Vector2.new())
+                    end)
+                end
+            end)
+            Notify("Anti AFK", "Anti AFK active by NANI & NITHISH!", 4)
+        end
+    })
+
+    GuardTab:CreateSection("Coffin Room Door Gui")
+    GuardTab:CreateButton({
+        Name = "Coffin Door Remove",
+        Callback = function()
+            openIncinerationGUI()
+        end
+    })
 end
 
-----------------------------------------------------------------
--- SUPER ULTRA MODE = WORLD 90% INVISIBLE
-----------------------------------------------------------------
+-- ============================================================
+--  MISCELLANEOUS TAB
+-- ============================================================
+do
+    -- Hitbox Expander (separate state from Kill All)
+    MiscellaneousTab:CreateSection("Hitbox Expander")
+    do
+        local hbEnabled, hbFriend = false, true
+        local hbSize = Vector3.new(16, 16, 16)
+        local hbQueue, hbActive = {}, 0
+        local hbFriends, hbCustom = {}, {}
 
-MiscellaneousTab:CreateToggle({
-    Name = "SUPER ULTRA MODE (Max FPS Possible)",
-    CurrentValue = false,
-    Callback = function(value)
-
-        local Lighting = game:GetService("Lighting")
-
-        if value then
-            ------------------------------------------------
-            -- SAVE EVERYTHING FIRST
-            ------------------------------------------------
-            for _, obj in ipairs(workspace:GetDescendants()) do
-                saveOriginal(obj)
+        local function resetHB(plr)
+            local hrp = plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.Size = Vector3.new(2, 2, 1)
+                hrp.Transparency = 1
+                hrp.CanCollide = true
             end
+        end
 
-            ------------------------------------------------
-            -- ENABLE SUPER ULTRA MODE
-            ------------------------------------------------
+        local function isProt(plr)
+            if hbFriend and hbFriends[plr.UserId] then return true end
+            if hbCustom[plr.Name] then return true end
+            return false
+        end
 
-            -- Remove shadows & effects
-            Lighting.GlobalShadows = false
-            Lighting.FogEnd = 99999999
-            Lighting.Brightness = 1
-            Lighting.EnvironmentDiffuseScale = 0
-            Lighting.EnvironmentSpecularScale = 0
+        local function detectFriends()
+            local c = {}
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LP then
+                    local ok, isF = pcall(function() return p:IsFriendsWith(LP.UserId) end)
+                    if ok and isF then c[p.UserId] = true end
+                end
+            end
+            hbFriends = c
+        end
 
-            for _, eff in ipairs(Lighting:GetChildren()) do
-                if eff:IsA("PostEffect") then
-                    eff.Enabled = false
+        local function queueHB(list)
+            for _, p in ipairs(list) do
+                if p ~= LP then
+                    if not isProt(p) then hbQueue[p] = true else resetHB(p) end
+                end
+            end
+        end
+
+        local hbLast = 0
+        RunService.Heartbeat:Connect(function()
+            if hbEnabled and hbActive < 2 then
+                local todo = {}
+                for p in pairs(hbQueue) do
+                    if p and p.Parent then table.insert(todo, p) end
+                end
+                if #todo > 0 then
+                    hbQueue = {}
+                    hbActive = hbActive + 1
+                    task.spawn(function()
+                        for _, p in ipairs(todo) do
+                            if p ~= LP and not isProt(p) and p.Character then
+                                local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                                if hrp then
+                                    hrp.Size = hbSize
+                                    hrp.Transparency = 1
+                                    hrp.CanCollide = false
+                                end
+                            elseif p ~= LP then
+                                resetHB(p)
+                            end
+                        end
+                        task.wait(0.1)
+                        hbActive = math.max(0, hbActive - 1)
+                    end)
                 end
             end
 
-            -- World optimization
-            for _, obj in ipairs(workspace:GetDescendants()) do
-
-                -- Delete decals & textures
-                if obj:IsA("Decal") or obj:IsA("Texture") then
-                    obj.Transparency = 1
-                end
-
-                -- Hide non-floor parts
-                if obj:IsA("Part") or obj:IsA("MeshPart") or obj:IsA("UnionOperation") then
-
-                    obj.Material = Enum.Material.SmoothPlastic
-                    obj.Reflectance = 0
-
-                    -- Floor detection
-                    if obj.Name:lower():match("floor")
-                    or obj.Name:lower():match("base")
-                    or obj.Name:lower():match("ground")
-                    or (obj.CanCollide and obj.Size.Y < 5) then
-                        obj.Transparency = 0 -- keep floor
-                    else
-                        obj.Transparency = 1 -- hide everything else
+            local t = os.time()
+            if t - hbLast >= 3 then
+                hbLast = t
+                detectFriends()
+                if hbEnabled then
+                    local need = {}
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        if p ~= LP and not isProt(p) and p.Character then
+                            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                            if hrp and hrp.Size ~= hbSize then table.insert(need, p) end
+                        end
                     end
-                end
-
-                -- Remove particles
-                if obj:IsA("ParticleEmitter")
-                or obj:IsA("Trail")
-                or obj:IsA("Smoke")
-                or obj:IsA("Fire")
-                or obj:IsA("Beam") then
-                    obj.Enabled = false
+                    if #need > 0 then queueHB(need) end
                 end
             end
-
-            -- Character cleanup
-            local char = game.Players.LocalPlayer.Character
-            if char then
-                for _, x in ipairs(char:GetDescendants()) do
-                    if x:IsA("Accessory") or x:IsA("Hat") then
-                        x:Destroy()
-                    end
-                end
-                for _, p in ipairs(char:GetChildren()) do
-                    if p:IsA("Part") then
-                        p.Color = Color3.fromRGB(0,0,0)
-                    end
-                end
-            end
-
-        else
-            ------------------------------------------------
-            -- FULL RESTORE — RESET EVERYTHING
-            ------------------------------------------------
-
-            restoreOriginal()
-
-            Lighting.GlobalShadows = true
-            Lighting.FogEnd = 100000
-            Lighting.Brightness = 2
-            Lighting.EnvironmentDiffuseScale = 1
-            Lighting.EnvironmentSpecularScale = 1
-
-            Rayfield:Notify(
-                "Super Ultra OFF",
-                "Graphics fully reset successfully!",
-                4
-            )
-        end
-    end
-})
-
-local lighting = game:GetService("Lighting")
-local fullBrightEnabled = false
-
--- Save original lighting
-local originalSettings = {
-    Brightness = lighting.Brightness,
-    ClockTime = lighting.ClockTime,
-    FogEnd = lighting.FogEnd,
-    GlobalShadows = lighting.GlobalShadows,
-    Ambient = lighting.Ambient
-}
-
--- Apply Brightness 10
-local function applyBright10()
-    lighting.Brightness = 10
-    lighting.ClockTime = 12
-    lighting.FogEnd = 999999
-    lighting.GlobalShadows = false
-    lighting.Ambient = Color3.fromRGB(255,255,255)
-end
-
--- Restore original
-local function restoreOriginal()
-    for prop, val in pairs(originalSettings) do
-        lighting[prop] = val
-    end
-end
-
--- Toggle
-MiscellaneousTab:CreateToggle({
-    Name = "Full Brightness ",
-    CurrentValue = false,
-    Callback = function(Value)
-        fullBrightEnabled = Value
-        if Value then
-            applyBright10()
-        else
-            restoreOriginal()
-        end
-    end,
-})
-
--- Keep brightness locked
-game:GetService("RunService").RenderStepped:Connect(function()
-    if fullBrightEnabled then
-        applyBright10()
-    end
-end)
-
-----------------------------------------------------
--- VARIABLES
-----------------------------------------------------
-local player = game.Players.LocalPlayer
-local RunService = game:GetService("RunService")
-local originalTouch = {}
-local connections = {}
-
-----------------------------------------------------
--- CHECK IF PART IS TOOL/WEAPON
-----------------------------------------------------
-local function isWeapon(part)
-    return part:IsDescendantOf(player.Character) and part.Parent:IsA("Tool")
-end
-
-----------------------------------------------------
--- ENABLE GODMODE
-----------------------------------------------------
-local function enableGodmode()
-    local char = player.Character or player.CharacterAdded:Wait()
-    local hum = char:WaitForChild("Humanoid")
-    
-    -- Infinite Health
-    hum.MaxHealth = math.huge
-    hum.Health = hum.MaxHealth
-    connections["Health"] = hum.HealthChanged:Connect(function(h)
-        if h < hum.MaxHealth then hum.Health = hum.MaxHealth end
-    end)
-    
-    -- Block touch damage
-    for _, obj in pairs(workspace:GetDescendants()) do
-        if obj:IsA("BasePart") and obj.CanTouch and not isWeapon(obj) then
-            originalTouch[obj] = obj.CanTouch
-            obj.CanTouch = false
-        end
-    end
-    connections["DescAdded"] = workspace.DescendantAdded:Connect(function(obj)
-        task.wait()
-        if obj:IsA("BasePart") and obj.CanTouch and not isWeapon(obj) then
-            originalTouch[obj] = true
-            obj.CanTouch = false
-        end
-    end)
-    
-    -- Destroy remote events in character (block script damage)
-    for _, obj in ipairs(char:GetDescendants()) do
-        if obj:IsA("RemoteEvent") or obj:IsA("BindableEvent") then
-            obj:Destroy()
-        end
-    end
-    connections["CharNewEvents"] = char.DescendantAdded:Connect(function(obj)
-        if obj:IsA("RemoteEvent") or obj:IsA("BindableEvent") then
-            obj:Destroy()
-        end
-    end)
-    
-    -- Anti Void
-    connections["Void"] = RunService.Heartbeat:Connect(function()
-        local root = char:FindFirstChild("HumanoidRootPart")
-        if root and root.Position.Y < -10 then
-            root.CFrame = CFrame.new(0,50,0)
-        end
-    end)
-    
-    -- Anti Fall Damage
-    connections["Fall"] = hum.StateChanged:Connect(function(_, new)
-        if new == Enum.HumanoidStateType.Freefall then
-            hum:ChangeState(Enum.HumanoidStateType.Physics)
-        end
-    end)
-    
-    print("GODMODE ENABLED")
-end
-
-----------------------------------------------------
--- DISABLE GODMODE
-----------------------------------------------------
-local function disableGodmode()
-    for part, original in pairs(originalTouch) do
-        if part and part:IsDescendantOf(workspace) then
-            part.CanTouch = original
-        end
-    end
-    originalTouch = {}
-
-    for _, conn in pairs(connections) do
-        if conn then conn:Disconnect() end
-    end
-    connections = {}
-
-    local char = player.Character
-    if char then
-        local hum = char:FindFirstChild("Humanoid")
-        local root = char:FindFirstChild("HumanoidRootPart")
-        if root then
-            root.Velocity = Vector3.zero
-            root.RotVelocity = Vector3.zero
-        end
-        if hum then
-            hum:SetStateEnabled(Enum.HumanoidStateType.Freefall,true)
-            hum:SetStateEnabled(Enum.HumanoidStateType.Running,true)
-            hum:ChangeState(Enum.HumanoidStateType.GettingUp)
-        end
-    end
-    
-    print("GODMODE DISABLED")
-end
-
-----------------------------------------------------
--- RAYFIELD TOGGLE
-----------------------------------------------------
-GamemodeTab:CreateToggle({
-    Name = "Godmode (Jump one time)",
-    CurrentValue = false,
-    Callback = function(value)
-        if value then
-            enableGodmode()
-        else
-            disableGodmode()
-        end
-    end
-})
-
--- GAMEMODE SECTION
-GuardTab:CreateSection("Coffin Room Door Gui")
-
-GuardTab:CreateButton({
-    Name = "Coffin Door Remove",
-    Callback = function()
-        Rayfield:Notify({
-            Title = "Loading",
-            Content = "Script GUI load ho raha hai...",
-            Duration = 4
-        })
-
-        local success, err = pcall(function()
-            do --[==[ INLINED sub/mod4.lua ]==]
-local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
-
--- GUI
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "RayfieldFake"
-ScreenGui.ResetOnSpawn = false
-pcall(function() ScreenGui.Parent = CoreGui end)
-if not ScreenGui.Parent then
-    ScreenGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-end
-
--- Main Window (Extra Small)
-local MainFrame = Instance.new("Frame")
-MainFrame.Parent = ScreenGui
-MainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-MainFrame.Position = UDim2.new(0.5, -100, 0.4, 0)
-MainFrame.Size = UDim2.new(0, 200, 0, 95)
-MainFrame.Active = true
-MainFrame.Draggable = true
-MainFrame.ZIndex = 5
-
-local UICorner = Instance.new("UICorner", MainFrame)
-UICorner.CornerRadius = UDim.new(0, 8)
-
--- Title
-local Title = Instance.new("TextLabel")
-Title.Parent = MainFrame
-Title.BackgroundTransparency = 1
-Title.Position = UDim2.new(0, 10, 0, 6)
-Title.Size = UDim2.new(1, -60, 0, 20)
-Title.Font = Enum.Font.GothamBold
-Title.Text = "Incineration"
-Title.TextColor3 = Color3.fromRGB(255, 255, 255)
-Title.TextSize = 14
-Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.ZIndex = 6
-
--- Toggle Button
-local ToggleButton = Instance.new("TextButton")
-ToggleButton.Parent = MainFrame
-ToggleButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-ToggleButton.Position = UDim2.new(0, 10, 0, 34)
-ToggleButton.Size = UDim2.new(1, -20, 0, 26)
-ToggleButton.Font = Enum.Font.GothamSemibold
-ToggleButton.Text = "Remove Plane & Door [OFF]"
-ToggleButton.TextColor3 = Color3.fromRGB(200, 200, 200)
-ToggleButton.TextSize = 12
-ToggleButton.ZIndex = 6
-
-local ButtonCorner = Instance.new("UICorner", ToggleButton)
-ButtonCorner.CornerRadius = UDim.new(0, 6)
-
--- Close Button (X)
-local CloseBtn = Instance.new("TextButton")
-CloseBtn.Parent = MainFrame
-CloseBtn.BackgroundTransparency = 1
-CloseBtn.Position = UDim2.new(1, -22, 0, 6)
-CloseBtn.Size = UDim2.new(0, 16, 0, 16)
-CloseBtn.Font = Enum.Font.GothamBold
-CloseBtn.Text = "X"
-CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
-CloseBtn.TextSize = 14
-CloseBtn.ZIndex = 7
-CloseBtn.MouseButton1Click:Connect(function()
-    ScreenGui:Destroy()
-end)
-
--- Minimize Button (_)
-local MinBtn = Instance.new("TextButton")
-MinBtn.Parent = MainFrame
-MinBtn.BackgroundTransparency = 1
-MinBtn.Position = UDim2.new(1, -40, 0, 6)
-MinBtn.Size = UDim2.new(0, 16, 0, 16)
-MinBtn.Font = Enum.Font.GothamBold
-MinBtn.Text = "-"
-MinBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-MinBtn.TextSize = 18
-MinBtn.ZIndex = 7
-
--- Script Logic
-local toggled = false
-local minimized = false
-
-local storedPlane, storedDoor, planeParent = nil, nil, nil
-local doorParent = workspace:WaitForChild("Data")
-    :WaitForChild("IncinerationRoom")
-    :WaitForChild("EntryDoor")
-
-local misc = workspace:WaitForChild("Data")
-    :WaitForChild("IncinerationRoom")
-    :WaitForChild("Misc")
-
--- ✅ MINIMIZE (100% WORKING)
-MinBtn.MouseButton1Click:Connect(function()
-    minimized = not minimized
-
-    ToggleButton.Visible = not minimized
-
-    if minimized then
-        MainFrame.Size = UDim2.new(0, 200, 0, 32)
-    else
-        MainFrame.Size = UDim2.new(0, 200, 0, 95)
-    end
-end)
-
--- Toggle Logic
-ToggleButton.MouseButton1Click:Connect(function()
-    if not toggled then
-        toggled = true
-        ToggleButton.Text = "Remove Plane & Door [ON]"
-        ToggleButton.TextColor3 = Color3.fromRGB(100, 255, 100)
-
-        for _, child in pairs(misc:GetChildren()) do
-            local plane = child:FindFirstChild("Plane.022")
-            if plane then
-                storedPlane = plane
-                planeParent = child
-                plane.Parent = nil
-            end
-        end
-
-        local incinDoor = doorParent:FindFirstChild("IncinDoor")
-        if incinDoor then
-            storedDoor = incinDoor
-            incinDoor.Parent = nil
-        end
-    else
-        toggled = false
-        ToggleButton.Text = "Remove Plane & Door [OFF]"
-        ToggleButton.TextColor3 = Color3.fromRGB(200, 200, 200)
-
-        if storedPlane and planeParent then
-            storedPlane.Parent = planeParent
-        end
-        if storedDoor then
-            storedDoor.Parent = doorParent
-        end
-    end
-end)
-end
         end)
 
-        if success then
-            Rayfield:Notify({
-                Title = "Success",
-                Content = "GUI Successfully Loaded!",
-                Duration = 4
-            })
-        else
-            Rayfield:Notify({
-                Title = "Error",
-                Content = tostring(err),
-                Duration = 6
-            })
+        local function bindHB(p)
+            p.CharacterAdded:Connect(function()
+                task.wait(0.3)
+                if hbEnabled then queueHB({ p }) end
+            end)
+        end
+        for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then bindHB(p) end end
+        Players.PlayerAdded:Connect(function(p)
+            task.wait(0.5); detectFriends(); bindHB(p)
+            if hbEnabled then queueHB({ p }) end
+        end)
+        Players.PlayerRemoving:Connect(function(p)
+            hbFriends[p.UserId] = nil; hbCustom[p.Name] = nil; hbQueue[p] = nil
+        end)
+
+        MiscellaneousTab:CreateToggle({
+            Name = "Hitbox Expander",
+            CurrentValue = false,
+            Callback = function(v)
+                hbEnabled = v
+                if v then
+                    queueHB(Players:GetPlayers())
+                else
+                    for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then resetHB(p) end end
+                end
+            end
+        })
+
+        MiscellaneousTab:CreateToggle({
+            Name = "Friend Protection (Hitbox)",
+            CurrentValue = true,
+            Callback = function(v)
+                hbFriend = v
+                detectFriends()
+                if hbEnabled then queueHB(Players:GetPlayers()) end
+            end
+        })
+
+        MiscellaneousTab:CreateSlider({
+            Name = "Hitbox Size",
+            Range = { 16, 500 },
+            Increment = 1,
+            CurrentValue = 16,
+            Callback = function(v)
+                hbSize = Vector3.new(v, v, v)
+                if hbEnabled then queueHB(Players:GetPlayers()) end
+            end
+        })
+
+        MiscellaneousTab:CreateInput({
+            Name = "Add Username To Protect",
+            PlaceholderText = "Exact username",
+            RemoveTextAfterFocusLost = false,
+            Callback = function(username)
+                if username ~= "" then
+                    hbCustom[username] = true
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        if p.Name == username then resetHB(p) end
+                    end
+                    if hbEnabled then queueHB(Players:GetPlayers()) end
+                    Notify("Protected", "Added " .. username, 3)
+                end
+            end
+        })
+    end
+
+    -- TP To Safe Place
+    MiscellaneousTab:CreateSection("Tp to safe place")
+    do
+        local autoTP, tpDone, lastPos = false, false, nil
+        local hpThresh, maxHp = 50, 100
+        local safePos, platSize, safePlat = Vector3.new(0, 200, 0), Vector3.new(10, 1, 10), nil
+
+        local hpSlider = MiscellaneousTab:CreateSlider({
+            Name = "Health Threshold",
+            Range = { 1, maxHp },
+            Increment = 1,
+            CurrentValue = hpThresh,
+            Callback = function(v) hpThresh = v end
+        })
+
+        MiscellaneousTab:CreateToggle({
+            Name = "Auto Safe TP",
+            CurrentValue = false,
+            Callback = function(v)
+                autoTP = v
+                if v then
+                    tpDone = false
+                else
+                    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                    if tpDone and lastPos and hrp then hrp.CFrame = CFrame.new(lastPos) end
+                    if safePlat and safePlat.Parent then safePlat:Destroy(); safePlat = nil end
+                    tpDone = false
+                end
+            end
+        })
+
+        RunService.Heartbeat:Connect(function()
+            local char = LP.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if not hrp or not hum then return end
+            if hum.MaxHealth ~= maxHp then
+                maxHp = hum.MaxHealth
+                hpSlider:UpdateRange({ 1, math.max(1, maxHp) })
+                if hpThresh > maxHp then
+                    hpThresh = maxHp
+                    hpSlider:UpdateValue(maxHp)
+                end
+            end
+            if autoTP then
+                if hum.Health > hpThresh then lastPos = hrp.Position end
+                if hum.Health <= hpThresh and not tpDone then
+                    tpDone = true
+                    safePlat = Instance.new("Part")
+                    safePlat.Size = platSize
+                    safePlat.Anchored = true
+                    safePlat.Position = safePos - Vector3.new(0, platSize.Y / 2 + 0.5, 0)
+                    safePlat.BrickColor = BrickColor.new("Really black")
+                    safePlat.Parent = Workspace
+                    hrp.CFrame = CFrame.new(safePos)
+                end
+            end
+        end)
+
+        -- Space TP
+        local lastGround, spacePlat, trackGround = nil, nil, true
+        RunService.Heartbeat:Connect(function()
+            if trackGround then
+                local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                if hrp and hrp.Position.Y < 5000 then lastGround = hrp.CFrame end
+            end
+        end)
+
+        MiscellaneousTab:CreateToggle({
+            Name = "Tp To Safe Place",
+            CurrentValue = false,
+            Callback = function(v)
+                local char = LP.Character or LP.CharacterAdded:Wait()
+                local hrp = char:WaitForChild("HumanoidRootPart", 5)
+                if not hrp then return end
+                if v then
+                    trackGround = false
+                    local target = Vector3.new(0, 1000000000, 0)
+                    spacePlat = Instance.new("Part")
+                    spacePlat.Anchored = true
+                    spacePlat.Size = Vector3.new(200, 5, 200)
+                    spacePlat.Position = target - Vector3.new(0, 4, 0)
+                    spacePlat.BrickColor = BrickColor.new("Bright blue")
+                    spacePlat.Material = Enum.Material.Plastic
+                    spacePlat.Name = "UltraSpacePlatform"
+                    spacePlat.Parent = Workspace
+                    hrp.CFrame = CFrame.new(target + Vector3.new(0, 3, 0))
+                    hrp.Velocity = Vector3.zero
+                else
+                    if lastGround then
+                        hrp.CFrame = lastGround + Vector3.new(0, 2, 0)
+                        hrp.Velocity = Vector3.zero
+                    end
+                    if spacePlat and spacePlat.Parent then spacePlat:Destroy() end
+                    spacePlat = nil
+                    trackGround = true
+                end
+            end
+        })
+    end
+
+    -- Frontman Highlighter
+    do
+        local fmConns = {}
+        local function addFM(p)
+            if not p.Character or p.Character:FindFirstChild("FrontmanHighlight") then return end
+            local hl = Instance.new("Highlight")
+            hl.Name = "FrontmanHighlight"
+            hl.FillColor = Color3.fromRGB(255, 255, 0)
+            hl.OutlineColor = Color3.fromRGB(255, 215, 0)
+            hl.FillTransparency = 0.3
+            hl.OutlineTransparency = 0
+            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            hl.Parent = p.Character
+        end
+        local function remFM(p)
+            local hl = p.Character and p.Character:FindFirstChild("FrontmanHighlight")
+            if hl then hl:Destroy() end
+        end
+        local function scanFM()
+            for _, p in ipairs(Players:GetPlayers()) do
+                remFM(p)
+                if p:GetAttribute("IsFrontman") then addFM(p) end
+            end
+        end
+
+        MiscellaneousTab:CreateToggle({
+            Name = "Frontman Highlighter",
+            CurrentValue = false,
+            Callback = function(v)
+                if v then
+                    scanFM()
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        table.insert(fmConns, p:GetAttributeChangedSignal("IsFrontman"):Connect(scanFM))
+                        table.insert(fmConns, p.CharacterAdded:Connect(function()
+                            task.wait(0.5); if p:GetAttribute("IsFrontman") then addFM(p) end
+                        end))
+                    end
+                    table.insert(fmConns, Players.PlayerAdded:Connect(function(p)
+                        table.insert(fmConns, p:GetAttributeChangedSignal("IsFrontman"):Connect(scanFM))
+                        table.insert(fmConns, p.CharacterAdded:Connect(function()
+                            task.wait(0.5); if p:GetAttribute("IsFrontman") then addFM(p) end
+                        end))
+                    end))
+                else
+                    for _, p in ipairs(Players:GetPlayers()) do remFM(p) end
+                    for _, c in ipairs(fmConns) do pcall(function() c:Disconnect() end) end
+                    fmConns = {}
+                end
+            end
+        })
+    end
+
+    -- Follow Player GUI
+    MiscellaneousTab:CreateSection("Attach To Player GUI")
+    MiscellaneousTab:CreateButton({
+        Name = "Follow Player GUI",
+        Callback = function()
+            Notify("Loading", "Opening Follow Player • NANI & NITHISH...", 2.5)
+            task.spawn(openFollowPlayerGUI)
+        end
+    })
+
+    -- Wins Farm
+    MiscellaneousTab:CreateSection("Wins Farm")
+    local farmOn = false
+    MiscellaneousTab:CreateToggle({
+        Name = "Enable Farm (Player & Guard)",
+        CurrentValue = false,
+        Callback = function(v) farmOn = v end
+    })
+    task.spawn(function()
+        while task.wait(0.1) do
+            if farmOn then
+                pcall(function()
+                    ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ExtraLifePurchase"):InvokeServer()
+                end)
+            end
+        end
+    end)
+
+    -- Flying (non-blocking task.spawn!)
+    MiscellaneousTab:CreateSection("Flying")
+    local flying, flySpeed, flyAccel = false, 50, 1
+
+    local function startFlyLoop()
+        task.spawn(function()
+            local char = LP.Character or LP.CharacterAdded:Wait()
+            local hrp = char:WaitForChild("HumanoidRootPart", 5)
+            local hum = char:WaitForChild("Humanoid", 5)
+            if not hrp or not hum then return end
+
+            local bv = Instance.new("BodyVelocity")
+            bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+            bv.Velocity = Vector3.zero
+            bv.Parent = hrp
+
+            local bg = Instance.new("BodyGyro")
+            bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+            bg.CFrame = hrp.CFrame
+            bg.Parent = hrp
+
+            local curVel = Vector3.zero
+            local hoverY = hrp.Position.Y
+
+            while flying and hrp.Parent do
+                local cam = Workspace.CurrentCamera
+                if cam then
+                    local moveDir = hum.MoveDirection
+                    local vertical = moveDir.Magnitude * math.sin(cam.CFrame.LookVector.Y) * flySpeed
+                    if moveDir.Magnitude < 0.05 then
+                        vertical = (hoverY - hrp.Position.Y) * 2
+                    else
+                        hoverY = hrp.Position.Y
+                    end
+                    local desired = (moveDir * flySpeed) + Vector3.new(0, vertical, 0)
+                    curVel = curVel:Lerp(desired, flyAccel)
+                    bv.Velocity = curVel
+                    bg.CFrame = CFrame.new(hrp.Position, hrp.Position + cam.CFrame.LookVector)
+                end
+                RunService.RenderStepped:Wait()
+            end
+
+            bv:Destroy()
+            bg:Destroy()
+        end)
+    end
+
+    MiscellaneousTab:CreateToggle({
+        Name = "Enable Fly",
+        CurrentValue = false,
+        Callback = function(v)
+            flying = v
+            if v then startFlyLoop() end
+        end
+    })
+
+    MiscellaneousTab:CreateSlider({
+        Name = "Max Speed",
+        Range = { 0, 500 },
+        Increment = 5,
+        Suffix = " Speed",
+        CurrentValue = 50,
+        Callback = function(v) flySpeed = v end
+    })
+
+    MiscellaneousTab:CreateSlider({
+        Name = "Acceleration",
+        Range = { 0.05, 1 },
+        Increment = 0.05,
+        Suffix = " Smooth",
+        CurrentValue = 1,
+        Callback = function(v) flyAccel = v end
+    })
+
+    -- Graphics
+    MiscellaneousTab:CreateSection("Graphics & Performance")
+    do
+        local savedWorld = {}
+        local function saveObj(obj)
+            if savedWorld[obj] then return end
+            local d = {}
+            if obj:IsA("BasePart") or obj:IsA("MeshPart") or obj:IsA("UnionOperation") then
+                d.Transparency = obj.Transparency
+                d.Material = obj.Material
+                d.Reflectance = obj.Reflectance
+            end
+            if obj:IsA("Decal") or obj:IsA("Texture") then
+                d.Transparency = obj.Transparency
+            end
+            if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Beam") then
+                d.Enabled = obj.Enabled
+            end
+            savedWorld[obj] = d
+        end
+
+        local function restoreWorldGraphics()
+            for obj, d in pairs(savedWorld) do
+                if obj and obj.Parent then
+                    for prop, val in pairs(d) do pcall(function() obj[prop] = val end) end
+                end
+            end
+        end
+
+        MiscellaneousTab:CreateToggle({
+            Name = "SUPER ULTRA MODE (Max FPS)",
+            CurrentValue = false,
+            Callback = function(v)
+                if v then
+                    for _, obj in ipairs(Workspace:GetDescendants()) do saveObj(obj) end
+                    Lighting.GlobalShadows = false
+                    Lighting.FogEnd = 99999999
+                    Lighting.Brightness = 1
+                    Lighting.EnvironmentDiffuseScale = 0
+                    Lighting.EnvironmentSpecularScale = 0
+                    for _, eff in ipairs(Lighting:GetChildren()) do
+                        if eff:IsA("PostEffect") then eff.Enabled = false end
+                    end
+                    for _, obj in ipairs(Workspace:GetDescendants()) do
+                        if obj:IsA("Decal") or obj:IsA("Texture") then
+                            obj.Transparency = 1
+                        elseif obj:IsA("Part") or obj:IsA("MeshPart") or obj:IsA("UnionOperation") then
+                            obj.Material = Enum.Material.SmoothPlastic
+                            obj.Reflectance = 0
+                            local ln = obj.Name:lower()
+                            if ln:match("floor") or ln:match("base") or ln:match("ground") or (obj.CanCollide and obj.Size.Y < 5) then
+                                obj.Transparency = 0
+                            else
+                                obj.Transparency = 1
+                            end
+                        elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Beam") then
+                            obj.Enabled = false
+                        end
+                    end
+                    local char = LP.Character
+                    if char then
+                        for _, x in ipairs(char:GetDescendants()) do
+                            if x:IsA("Accessory") or x:IsA("Hat") then x:Destroy() end
+                        end
+                        for _, p in ipairs(char:GetChildren()) do
+                            if p:IsA("Part") then p.Color = Color3.fromRGB(0, 0, 0) end
+                        end
+                    end
+                else
+                    restoreWorldGraphics()
+                    Lighting.GlobalShadows = true
+                    Lighting.FogEnd = 100000
+                    Lighting.Brightness = 2
+                    Lighting.EnvironmentDiffuseScale = 1
+                    Lighting.EnvironmentSpecularScale = 1
+                    Notify("Super Ultra OFF", "Graphics reset!", 3)
+                end
+            end
+        })
+
+        local fullBright = false
+        local origLight = {
+            Brightness = Lighting.Brightness,
+            ClockTime = Lighting.ClockTime,
+            FogEnd = Lighting.FogEnd,
+            GlobalShadows = Lighting.GlobalShadows,
+            Ambient = Lighting.Ambient,
+        }
+        local function applyBright()
+            Lighting.Brightness = 10
+            Lighting.ClockTime = 12
+            Lighting.FogEnd = 999999
+            Lighting.GlobalShadows = false
+            Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+        end
+        local function restoreLightingOriginal()
+            for k, val in pairs(origLight) do Lighting[k] = val end
+        end
+
+        MiscellaneousTab:CreateToggle({
+            Name = "Full Brightness",
+            CurrentValue = false,
+            Callback = function(v)
+                fullBright = v
+                if v then applyBright() else restoreLightingOriginal() end
+            end
+        })
+
+        RunService.RenderStepped:Connect(function()
+            if fullBright then applyBright() end
+        end)
+    end
+end
+
+-- ============================================================
+--  DETECTIVE TAB
+-- ============================================================
+do
+    local DetMod = { running = false }
+    local extraLifeUsed = false
+
+    local function getInstancesRoot()
+        local cur = Workspace
+        for _, n in ipairs({ "Data", "Detective", "Evidence", "Instances" }) do
+            cur = cur:FindFirstChild(n)
+            if not cur then return nil end
+        end
+        return cur
+    end
+
+    local function collectAll()
+        if DetMod.running then return end
+        DetMod.running = true
+        task.spawn(function()
+            local root = getInstancesRoot()
+            if not root then DetMod.running = false return end
+            local orig = nil
+            for _, folder in ipairs(root:GetChildren()) do
+                if not DetMod.running then break end
+                local ppart = folder:FindFirstChild("PPart")
+                local prompt = ppart and ppart:FindFirstChildWhichIsA("ProximityPrompt", true)
+                if prompt and prompt.Enabled and prompt.Parent and prompt.Parent:IsA("BasePart") then
+                    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        if not orig then orig = hrp.CFrame end
+                        pcall(function() hrp.CFrame = CFrame.new(prompt.Parent.Position + Vector3.new(0, 3, 0)) end)
+                        task.wait(0.09)
+                        pcall(function()
+                            if prompt.HoldDuration > 0 then fireproximityprompt(prompt, prompt.HoldDuration) else fireproximityprompt(prompt) end
+                        end)
+                        task.wait(0.18)
+                    end
+                    task.wait(0.1)
+                end
+            end
+            local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if orig and hrp then pcall(function() hrp.CFrame = orig end) end
+            DetMod.running = false
+        end)
+    end
+
+    DetectiveTab:CreateSection("Auto Evidence Collector")
+
+    DetectiveTab:CreateToggle({
+        Name = "Auto Collect Evidence",
+        CurrentValue = false,
+        Callback = function(v)
+            if v then collectAll() else DetMod.running = false end
+        end
+    })
+
+    DetectiveTab:CreateButton({
+        Name = "Submit Evidence",
+        Callback = function()
+            pcall(function()
+                local prompt = Workspace.Data.Detective.Boat["Speedy Bowrider"].RearPart.Attachment.ProximityPrompt
+                local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                if not prompt or not hrp then return end
+                local origCF = hrp.CFrame
+                local origDist, origEn, origLOS, origHold = prompt.MaxActivationDistance, prompt.Enabled, prompt.RequiresLineOfSight, prompt.HoldDuration
+                prompt.MaxActivationDistance = 50
+                prompt.Enabled = true
+                prompt.RequiresLineOfSight = false
+                prompt.HoldDuration = 0.5
+                hrp.CFrame = CFrame.new(prompt.Parent.Parent.Position + Vector3.new(0, 2, 0))
+                task.wait(0.2)
+                pcall(function() fireproximityprompt(prompt, 0.5) end)
+                task.wait(0.6)
+                prompt.MaxActivationDistance = origDist
+                prompt.Enabled = origEn
+                prompt.RequiresLineOfSight = origLOS
+                prompt.HoldDuration = origHold
+                hrp.CFrame = origCF
+            end)
+        end
+    })
+
+    DetectiveTab:CreateButton({
+        Name = "Activate Extra Life",
+        Callback = function()
+            if extraLifeUsed then return end
+            pcall(function()
+                ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ExtraLifePurchase"):InvokeServer()
+            end)
+            extraLifeUsed = true
+        end
+    })
+
+    DetectiveTab:CreateButton({
+        Name = "Teleport To Boat",
+        Callback = function()
+            local char = LP.Character
+            if char then
+                char:WaitForChild("HumanoidRootPart", 5).CFrame = CFrame.new(-2908.92, -786.00, 15485.87)
+            end
+        end
+    })
+end
+
+-- ============================================================
+--  GAMEMODE TAB
+-- ============================================================
+do
+    -- Red Light Green Light
+    GamemodeTab:CreateSection("Red Light & Green Light")
+    task.spawn(function()
+        while task.wait(1) do
+            if not HookState.rlglRemote then
+                local map = Workspace:FindFirstChild("Map")
+                local rlgl = map and map:FindFirstChild("RedLightGreenLight")
+                local rems = rlgl and rlgl:FindFirstChild("Remotes")
+                local ev = rems and rems:FindFirstChild("RemoteEvent")
+                if ev then
+                    HookState.rlglRemote = ev
+                    if HookState.rlglBlocking then ensureMetaHook() end
+                end
+            end
+        end
+    end)
+
+    GamemodeTab:CreateToggle({
+        Name = "Godmode RLGL",
+        CurrentValue = false,
+        Callback = function(v)
+            HookState.rlglBlocking = v
+            if v then ensureMetaHook() end
+        end
+    })
+
+    -- Rebellion
+    GamemodeTab:CreateSection("Rebellion")
+    GamemodeTab:CreateButton({
+        Name = "TP to FRONTMAN ROOM",
+        Callback = function()
+            local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then hrp.CFrame = CFrame.new(7945.63, 120.43, 3618.87) end
+        end
+    })
+
+    -- Hide & Seek
+    GamemodeTab:CreateSection("Hide & Seek")
+    local hsEspOn = false
+    local function getVestColor(plr)
+        local char = plr.Character
+        if not char then return Color3.new(1, 0, 0) end
+        if char:FindFirstChild("Vest_red") then return Color3.fromRGB(255, 0, 0) end
+        if char:FindFirstChild("Vest_blue") then return Color3.fromRGB(0, 0, 255) end
+        return Color3.new(1, 1, 1)
+    end
+    local function applyHS(plr)
+        if plr == LP or not hsEspOn or not plr.Character then return end
+        local char = plr.Character
+        if char:FindFirstChild("ESPHighlight") then char.ESPHighlight:Destroy() end
+        local col = getVestColor(plr)
+        local hl = Instance.new("Highlight")
+        hl.Name = "ESPHighlight"
+        hl.FillColor = col
+        hl.FillTransparency = 0.5
+        hl.OutlineColor = col
+        hl.OutlineTransparency = 0
+        hl.Parent = char
+    end
+
+    GamemodeTab:CreateToggle({
+        Name = "Red/Blue Esp",
+        CurrentValue = false,
+        Callback = function(v)
+            hsEspOn = v
+            if not v then
+                for _, p in ipairs(Players:GetPlayers()) do
+                    local hl = p.Character and p.Character:FindFirstChild("ESPHighlight")
+                    if hl then hl:Destroy() end
+                end
+            else
+                for _, p in ipairs(Players:GetPlayers()) do applyHS(p) end
+            end
+        end
+    })
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP then
+            p.CharacterAdded:Connect(function() task.wait(1); applyHS(p) end)
         end
     end
-})
+    Players.PlayerAdded:Connect(function(p)
+        p.CharacterAdded:Connect(function() task.wait(1); applyHS(p) end)
+    end)
 
+    -- Exit Doors ESP
+    local exitConn, exitHL = nil, {}
+    local function applyExitESP()
+        local map = Workspace:FindFirstChild("Map")
+        local hs = map and map:FindFirstChild("HideNSeek")
+        local el = hs and hs:FindFirstChild("Elements")
+        local doors = el and el:FindFirstChild("ExitDoors")
+        if not doors then return end
+        for _, v in ipairs(doors:GetChildren()) do
+            if (v:IsA("Model") or v:IsA("Part")) and not exitHL[v] then
+                local hl = Instance.new("Highlight")
+                hl.Name = "CustomHighlight"
+                hl.FillColor = Color3.fromRGB(255, 0, 0)
+                hl.FillTransparency = 0.5
+                hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                hl.OutlineTransparency = 0
+                hl.Parent = v
+                exitHL[v] = hl
+            end
+        end
+    end
 
--- ================== NOTIFICATION ==================
-game.StarterGui:SetCore("SendNotification", {
-    Title = "Squid Game X",
-    Text = "FU Hackers",
-    Duration = 6
-})
+    GamemodeTab:CreateToggle({
+        Name = "Exit Doors ESP",
+        CurrentValue = false,
+        Callback = function(v)
+            if v then
+                applyExitESP()
+                if exitConn then exitConn:Disconnect() end
+                exitConn = Workspace.DescendantAdded:Connect(function()
+                    task.wait(0.2); applyExitESP()
+                end)
+            else
+                for _, hl in pairs(exitHL) do pcall(function() hl:Destroy() end) end
+                exitHL = {}
+                if exitConn then exitConn:Disconnect(); exitConn = nil end
+            end
+        end
+    })
+
+    -- Jump Rope
+    GamemodeTab:CreateSection("Jump Rope")
+    GamemodeTab:CreateButton({
+        Name = "TP TO END",
+        Callback = function()
+            local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then hrp.CFrame = CFrame.new(-60.38, 144.82, -7.07) end
+        end
+    })
+
+    -- Glass Bridge
+    GamemodeTab:CreateSection("Glass Bridge")
+    local glassEspOn = false
+    local function addGlassHL(part, isSafe)
+        if not part or not part.Parent then return end
+        local old = part:FindFirstChild("GlassHighlight")
+        if old then old:Destroy() end
+        local hl = Instance.new("Highlight")
+        hl.Name = "GlassHighlight"
+        hl.FillColor = isSafe and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+        hl.FillTransparency = 0.4
+        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+        hl.OutlineTransparency = 0
+        hl.Adornee = part
+        hl.Parent = part
+        task.spawn(function()
+            while glassEspOn and hl and hl.Parent do
+                hl.FillTransparency = 0.3 + 0.2 * math.sin(tick() * 5)
+                task.wait(0.05)
+            end
+        end)
+    end
+    local function scanGlass()
+        local map = Workspace:FindFirstChild("Map")
+        local glass = map and map:FindFirstChild("Glass")
+        local glasses = glass and glass:FindFirstChild("Glasses")
+        if not glasses then return false end
+        for _, obj in ipairs(glasses:GetChildren()) do
+            if obj:IsA("BasePart") then addGlassHL(obj, obj.CanCollide) end
+        end
+        return true
+    end
+
+    GamemodeTab:CreateToggle({
+        Name = "Glass ESP",
+        CurrentValue = false,
+        Callback = function(v)
+            glassEspOn = v
+            if v then
+                if not scanGlass() then
+                    task.spawn(function()
+                        local ok = pcall(function()
+                            Workspace:WaitForChild("Map", 30):WaitForChild("Glass", 30):WaitForChild("Glasses", 30)
+                        end)
+                        if ok and glassEspOn then task.wait(2); scanGlass() end
+                    end)
+                end
+            else
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if obj:IsA("Highlight") and obj.Name == "GlassHighlight" then obj:Destroy() end
+                end
+            end
+        end
+    })
+
+    -- Sky Squid (Anti Fall + Godmode)
+    GamemodeTab:CreateSection("Sky Squid")
+    local antiFall, lastSafePos = false, nil
+
+    task.spawn(function()
+        while task.wait(0.2) do
+            if antiFall then
+                local char = LP.Character
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local ray = Ray.new(root.Position, Vector3.new(0, -6, 0))
+                    local hit = Workspace:FindPartOnRay(ray, char)
+                    if hit and hit.CanCollide and not hit.Name:lower():find("kill") then
+                        lastSafePos = root.Position
+                    end
+                end
+            end
+        end
+    end)
+
+    task.spawn(function()
+        while task.wait(0.15) do
+            if antiFall then
+                local char = LP.Character
+                if char then
+                    pcall(function()
+                        local fd = char:FindFirstChild("FallDamage")
+                        if fd then fd:Destroy() end
+                    end)
+                    pcall(function()
+                        for _, v in ipairs(char:GetDescendants()) do
+                            if v:IsA("HingeConstraint") or v:IsA("BallSocketConstraint") then v.Enabled = false end
+                        end
+                    end)
+                    pcall(function()
+                        for _, v in ipairs(Workspace:GetDescendants()) do
+                            if v:IsA("TouchTransmitter") and v.Parent and v.Parent.Name:lower():find("kill") then
+                                v.Parent.CanTouch = false
+                            end
+                        end
+                    end)
+                    local root = char:FindFirstChild("HumanoidRootPart")
+                    if root then
+                        pcall(function() root.CustomPhysicalProperties = PhysicalProperties.new(0, 0, 0, 0, 0) end)
+                        if lastSafePos and root.Position.Y < lastSafePos.Y - 15 then
+                            root.CFrame = CFrame.new(lastSafePos + Vector3.new(0, 2, 0))
+                        end
+                    end
+                end
+            end
+        end
+    end)
+
+    GamemodeTab:CreateToggle({
+        Name = "Anti Fall",
+        CurrentValue = false,
+        Callback = function(v) antiFall = v end
+    })
+
+    local godTouch, godConns = {}, {}
+    local function isMyWeapon(part)
+        return LP.Character and part:IsDescendantOf(LP.Character) and part.Parent and part.Parent:IsA("Tool")
+    end
+
+    GamemodeTab:CreateToggle({
+        Name = "Godmode (Jump one time)",
+        CurrentValue = false,
+        Callback = function(v)
+            if v then
+                local char = LP.Character or LP.CharacterAdded:Wait()
+                local hum = char:WaitForChild("Humanoid", 5)
+                if not hum then return end
+                hum.MaxHealth = math.huge
+                hum.Health = hum.MaxHealth
+                godConns.Health = hum.HealthChanged:Connect(function(h)
+                    if h < hum.MaxHealth then hum.Health = hum.MaxHealth end
+                end)
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if obj:IsA("BasePart") and obj.CanTouch and not isMyWeapon(obj) then
+                        godTouch[obj] = true; obj.CanTouch = false
+                    end
+                end
+                godConns.Desc = Workspace.DescendantAdded:Connect(function(obj)
+                    task.wait()
+                    if obj:IsA("BasePart") and obj.CanTouch and not isMyWeapon(obj) then
+                        godTouch[obj] = true; obj.CanTouch = false
+                    end
+                end)
+                for _, obj in ipairs(char:GetDescendants()) do
+                    if obj:IsA("RemoteEvent") or obj:IsA("BindableEvent") then obj:Destroy() end
+                end
+                godConns.CharEv = char.DescendantAdded:Connect(function(obj)
+                    if obj:IsA("RemoteEvent") or obj:IsA("BindableEvent") then obj:Destroy() end
+                end)
+                godConns.Void = RunService.Heartbeat:Connect(function()
+                    local r = char:FindFirstChild("HumanoidRootPart")
+                    if r and r.Position.Y < -10 then r.CFrame = CFrame.new(0, 50, 0) end
+                end)
+                godConns.Fall = hum.StateChanged:Connect(function(_, new)
+                    if new == Enum.HumanoidStateType.Freefall then
+                        hum:ChangeState(Enum.HumanoidStateType.Physics)
+                    end
+                end)
+            else
+                for p in pairs(godTouch) do
+                    if p and p:IsDescendantOf(Workspace) then p.CanTouch = true end
+                end
+                godTouch = {}
+                for _, c in pairs(godConns) do pcall(function() c:Disconnect() end) end
+                godConns = {}
+                local char = LP.Character
+                if char then
+                    local r = char:FindFirstChild("HumanoidRootPart")
+                    local h = char:FindFirstChildOfClass("Humanoid")
+                    if r then r.Velocity = Vector3.zero; r.RotVelocity = Vector3.zero end
+                    if h then
+                        h:SetStateEnabled(Enum.HumanoidStateType.Freefall, true)
+                        h:SetStateEnabled(Enum.HumanoidStateType.Running, true)
+                        h:ChangeState(Enum.HumanoidStateType.GettingUp)
+                    end
+                end
+            end
+        end
+    })
+end
+
+-- ============================================================
+--  TELEPORT TAB
+-- ============================================================
+do
+    TeleportTab:CreateSection("Locations")
+    local normalLocations = {
+        { "Sniper Room", CFrame.new(-12141.4541, -730.498535, -2957.66406, -0.180338055, -2.98282621e-09, 0.98360467, -6.66433975e-09, 1, 1.81067872e-09, -0.98360467, -6.22854168e-09, -0.180338055) },
+        { "Lobby",       CFrame.new(8037.88623, 89.01297, 3716.98755, 0.989010394, 2.00211296e-08, -0.147845939, -3.05174623e-08, 1, -6.87266564e-08, 0.147845939, 7.24832603e-08, 0.989010394) },
+        { "Coffin Room", CFrame.new(8115.72949, 81.5116348, 3563.58252, 0.999861181, 4.8363944e-09, 0.0166631918, -4.61536453e-09, 1, -1.33030325e-08, -0.0166631918, 1.32242786e-08, 0.999861181) },
+        { "Kitchen",     CFrame.new(8196.88086, 100.611847, 3641.15967, 0.0568975545, -1.63478759e-08, -0.998380005, 8.93332341e-09, 1, -1.58652931e-08, 0.998380005, -8.01615485e-09, 0.0568975545) },
+        { "Island",      CFrame.new(-2855.55933, -785.993164, 15511.7393, -0.419365525, 3.11538741e-08, 0.907817483, -2.97939575e-08, 1, -4.80806293e-08, -0.907817483, -4.72108326e-08, -0.419365525) },
+    }
+
+    for _, loc in ipairs(normalLocations) do
+        local name, cf = loc[1], loc[2]
+        TeleportTab:CreateButton({
+            Name = "Teleport to " .. name,
+            Callback = function()
+                local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then hrp.CFrame = cf end
+            end
+        })
+    end
+
+    TeleportTab:CreateSection("Gamemode")
+    local gamemodes = {
+        { "Red Light Green Light", CFrame.new(-12203.375, -790.695312, -3007.31567) },
+        { "Honeycomb",             CFrame.new(48.0107231, 26.2989159, 3139.28125, 0.577934206, -3.13240811e-08, 0.816083372, 1.06247038e-08, 1, 3.08592263e-08, -0.816083372, -9.16395759e-09, 0.577934206) },
+        { "PENTATHLON",            CFrame.new(-2750.47, 95.31, -4947.26) },
+        { "Hide n Seek",           CFrame.new(-792.37, 8.42, 339.92) },
+        { "Mingle",                CFrame.new(-821.12, 35.15, 1555.95) },
+        { "Jump Rope",             CFrame.new(94.34, 119.73, -4.28) },
+        { "Tug Of War",            CFrame.new(-658.71, 42.43, 2620.33) },
+        { "Rock Paper Scissors",   CFrame.new(1283.39, 286.68, 588.87) },
+        { "Glass Bridge",          CFrame.new(1280.43, 101.68, -1091.62) },
+        { "Sky Squid Platform 1",  CFrame.new(510.28, 287.33, 76.86) },
+        { "Sky Squid Platform 2",  CFrame.new(498.37, 287.29, 158.14) },
+        { "Sky Squid Platform 3",  CFrame.new(495.70, 287.35, 258.99) },
+    }
+
+    for _, gm in ipairs(gamemodes) do
+        local name, cf = gm[1], gm[2]
+        TeleportTab:CreateButton({
+            Name = name,
+            Callback = function()
+                local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then hrp.CFrame = cf end
+            end
+        })
+    end
+end
+
+Notify("Squid Game X", "Loaded! by NANI & NITHISH", 5)
